@@ -1,7 +1,7 @@
 import Foundation
 import UIKit
 import PhotosUI
-import Network
+import SafariServices
 import AsyncDisplayKit
 import Display
 import SwiftSignalKit
@@ -96,21 +96,49 @@ private func ayuCustomIconRender(photo: UIImage?, blurred: UIImage?, state: AyuC
     }
 }
 
+private func ayuCustomIconLaunchURL() -> String {
+    guard ayuGramRunsInLiveContainer else {
+        return "ayugram://open"
+    }
+    var scheme = "livecontainer"
+    let defaults: AnyClass = UserDefaults.self
+    let schemeSelector = NSSelectorFromString("lcAppUrlScheme")
+    if let method = class_getClassMethod(defaults, schemeSelector) {
+        typealias Getter = @convention(c) (AnyClass, Selector) -> Unmanaged<NSString>?
+        if let value = unsafeBitCast(method_getImplementation(method), to: Getter.self)(defaults, schemeSelector)?.takeUnretainedValue() as String?, !value.isEmpty, value != "liveprocess" {
+            scheme = value
+        }
+    }
+    var items = [URLQueryItem(name: "bundle-name", value: Bundle.main.bundleURL.lastPathComponent)]
+    let home = ProcessInfo.processInfo.environment["HOME"] ?? NSHomeDirectory()
+    let folder = URL(fileURLWithPath: home).lastPathComponent
+    if !folder.isEmpty {
+        items.append(URLQueryItem(name: "container-folder-name", value: folder))
+    }
+    var components = URLComponents()
+    components.scheme = scheme
+    components.host = "livecontainer-launch"
+    components.queryItems = items
+    return components.string ?? "ayugram://open"
+}
+
 private func ayuCustomIconProfile(icon: UIImage, label: String) -> Data? {
     guard let png = icon.pngData() else {
         return nil
     }
+    let description = "Web Clip for launching \(label)"
     let clip: [String: Any] = [
         "PayloadType": "com.apple.webClip.managed",
         "PayloadVersion": 1,
         "PayloadIdentifier": "app.ayugram.customicon.clip",
         "PayloadUUID": UUID().uuidString,
         "PayloadDisplayName": label,
+        "PayloadDescription": description,
         "Label": label,
-        "URL": "ayugram://open",
+        "URL": ayuCustomIconLaunchURL(),
         "Icon": png,
         "IsRemovable": true,
-        "FullScreen": false,
+        "FullScreen": true,
         "Precomposed": true,
         "IgnoreManifestScope": true
     ]
@@ -120,148 +148,37 @@ private func ayuCustomIconProfile(icon: UIImage, label: String) -> Data? {
         "PayloadIdentifier": "app.ayugram.customicon",
         "PayloadUUID": UUID().uuidString,
         "PayloadDisplayName": label,
-        "PayloadDescription": "AyuGram",
+        "PayloadDescription": description,
         "PayloadOrganization": "AyuGram",
         "PayloadRemovalDisallowed": false,
+        "ConsentText": ["default": "This profile installs a Home Screen icon that opens \(label)."],
         "PayloadContent": [clip]
     ]
     return try? PropertyListSerialization.data(fromPropertyList: profile, format: .xml, options: 0)
 }
 
-private final class AyuCustomIconServer {
-    private let payload: Data
-    private let queue = DispatchQueue(label: "ayugram.customicon.server")
-    private var listener: NWListener?
-    private var connections: [NWConnection] = []
-    private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
-    private var stopWork: DispatchWorkItem?
-
-    init(payload: Data) {
-        self.payload = payload
-    }
-
-    func start(ready: @escaping (UInt16?) -> Void) {
-        let parameters = NWParameters.tcp
-        parameters.requiredInterfaceType = .loopback
-        parameters.allowLocalEndpointReuse = true
-        guard let listener = try? NWListener(using: parameters, on: .any) else {
-            ready(nil)
-            return
-        }
-        self.listener = listener
-        var reported = false
-        listener.stateUpdateHandler = { [weak self, weak listener] state in
-            switch state {
-            case .ready:
-                if !reported {
-                    reported = true
-                    let port = listener?.port?.rawValue
-                    DispatchQueue.main.async {
-                        ready(port)
-                    }
-                }
-            case .failed, .cancelled:
-                if !reported {
-                    reported = true
-                    DispatchQueue.main.async {
-                        ready(nil)
-                    }
-                }
-                self?.queue.async {
-                    self?.connections.removeAll()
-                }
-            default:
-                break
+private let ayuCustomIconDataURLHook: Void = {
+    let selector = NSSelectorFromString("safari_isHTTPFamilyURL")
+    if let method = class_getInstanceMethod(NSURL.self, selector) {
+        typealias Getter = @convention(c) (AnyObject, Selector) -> Bool
+        let original = unsafeBitCast(method_getImplementation(method), to: Getter.self)
+        let block: @convention(block) (AnyObject) -> Bool = { object in
+            if (object as? NSURL)?.scheme?.lowercased() == "data" {
+                return true
             }
+            return original(object, selector)
         }
-        listener.newConnectionHandler = { [weak self] connection in
-            self?.accept(connection)
-        }
-        listener.start(queue: self.queue)
-        DispatchQueue.main.async {
-            self.backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "AyuCustomIcon") { [weak self] in
-                self?.stop()
+        method_setImplementation(method, imp_implementationWithBlock(block))
+    } else {
+        let block: @convention(block) (AnyObject) -> Bool = { object in
+            guard let scheme = (object as? NSURL)?.scheme?.lowercased() else {
+                return false
             }
+            return scheme == "data" || scheme == "http" || scheme == "https"
         }
-        self.scheduleStop(after: 180.0)
+        class_addMethod(NSURL.self, selector, imp_implementationWithBlock(block), "B@:")
     }
-
-    private func scheduleStop(after delay: Double) {
-        self.stopWork?.cancel()
-        let work = DispatchWorkItem { [weak self] in
-            self?.stop()
-        }
-        self.stopWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
-    }
-
-    private func accept(_ connection: NWConnection) {
-        self.connections.append(connection)
-        connection.start(queue: self.queue)
-        self.receive(connection, buffer: Data())
-    }
-
-    private func receive(_ connection: NWConnection, buffer: Data) {
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 16384) { [weak self] data, _, isComplete, error in
-            guard let self else {
-                connection.cancel()
-                return
-            }
-            var current = buffer
-            if let data {
-                current.append(data)
-            }
-            if current.range(of: Data("\r\n\r\n".utf8)) != nil {
-                self.respond(connection, request: current)
-            } else if isComplete || error != nil || current.count > 65536 {
-                connection.cancel()
-            } else {
-                self.receive(connection, buffer: current)
-            }
-        }
-    }
-
-    private func respond(_ connection: NWConnection, request: Data) {
-        let line = String(data: request.prefix(256), encoding: .utf8)?.components(separatedBy: "\r\n").first ?? ""
-        let isHead = line.hasPrefix("HEAD ")
-        var header = "HTTP/1.1 200 OK\r\n"
-        header += "Content-Type: application/x-apple-aspen-config\r\n"
-        header += "Content-Disposition: attachment; filename=\"AyuGram.mobileconfig\"\r\n"
-        header += "Cache-Control: no-store\r\n"
-        header += "Content-Length: \(self.payload.count)\r\n"
-        header += "Connection: close\r\n\r\n"
-        var response = Data(header.utf8)
-        if !isHead {
-            response.append(self.payload)
-        }
-        connection.send(content: response, completion: .contentProcessed { _ in
-            connection.cancel()
-        })
-        if !isHead {
-            DispatchQueue.main.async {
-                self.scheduleStop(after: 30.0)
-            }
-        }
-    }
-
-    func stop() {
-        self.stopWork?.cancel()
-        self.stopWork = nil
-        self.listener?.cancel()
-        self.listener = nil
-        self.queue.async {
-            for connection in self.connections {
-                connection.cancel()
-            }
-            self.connections.removeAll()
-        }
-        if self.backgroundTask != .invalid {
-            let task = self.backgroundTask
-            self.backgroundTask = .invalid
-            UIApplication.shared.endBackgroundTask(task)
-        }
-    }
-}
+}()
 
 private final class AyuCustomIconView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate {
     private var ayuLastTouchX: CGFloat = 0.0
@@ -697,7 +614,6 @@ final class AyuCustomIconController: ViewController {
     private let context: AccountContext
     private let presentationData: PresentationData
     private let editor: AyuCustomIconView
-    private var server: AyuCustomIconServer?
 
     init(context: AccountContext) {
         self.context = context
@@ -748,10 +664,6 @@ final class AyuCustomIconController: ViewController {
         fatalError("init(coder:) has not been implemented")
     }
 
-    deinit {
-        self.server?.stop()
-    }
-
     private func showToast(_ text: String) {
         guard !text.isEmpty else {
             return
@@ -798,37 +710,14 @@ final class AyuCustomIconController: ViewController {
         guard let data = self.makeProfile() else {
             return
         }
-        let locale = self.presentationData.strings.baseLanguageCode
-        self.server?.stop()
-        self.server = nil
-        if let dataURL = URL(string: "data:application/x-apple-aspen-config;base64," + data.base64EncodedString()) {
-            UIApplication.shared.open(dataURL, options: [:]) { [weak self] opened in
-                if !opened {
-                    self?.installProfileViaServer(data, locale: locale)
-                }
-            }
-        } else {
-            self.installProfileViaServer(data, locale: locale)
+        _ = ayuCustomIconDataURLHook
+        guard let url = URL(string: "data:application/x-apple-aspen-config;base64," + data.base64EncodedString()) else {
+            self.showToast(i18n("Ayu.CustomIcon.Failed", self.presentationData.strings.baseLanguageCode))
+            return
         }
-    }
-
-    private func installProfileViaServer(_ data: Data, locale: String) {
-        let server = AyuCustomIconServer(payload: data)
-        self.server = server
-        server.start { [weak self] port in
-            guard let self else {
-                return
-            }
-            guard let port, let url = URL(string: "http://127.0.0.1:\(port)/AyuGram.mobileconfig") else {
-                self.showToast(i18n("Ayu.CustomIcon.Failed", locale))
-                return
-            }
-            UIApplication.shared.open(url, options: [:]) { [weak self] opened in
-                if !opened {
-                    self?.showToast(i18n("Ayu.CustomIcon.Failed", locale))
-                }
-            }
-        }
+        let controller = SFSafariViewController(url: url)
+        controller.modalPresentationStyle = .pageSheet
+        self.present(controller, animated: true, completion: nil)
     }
 
     private func shareProfile() {

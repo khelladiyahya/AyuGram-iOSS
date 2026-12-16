@@ -1594,7 +1594,7 @@
 "Ayu.CustomIcon.Name" = "Name on Home Screen";
 "Ayu.CustomIcon.Install" = "Install Web Clip";
 "Ayu.CustomIcon.Share" = "Share Profile File";
-"Ayu.CustomIcon.Info" = "The optional Web Clip uses a configuration profile. Allow the download, then open Settings → Profile Downloaded → Install. iOS may open Safari when you tap this icon. To avoid Safari, use the Shortcuts method above.";
+"Ayu.CustomIcon.Info" = "Install Web Clip opens the profile right here, like LiveContainer does. Tap Allow, then open Settings → Profile Downloaded → Install. The icon opens AyuGram directly, without Safari. If AyuGram runs inside LiveContainer, the icon launches it through LiveContainer. Installing again replaces the old icon.";
 "Ayu.CustomIcon.ExportIcon" = "Export Icon for Shortcuts";
 "Ayu.CustomIcon.ShortcutsInfo" = "Save the icon to Files. In Shortcuts, add the Open App action and choose AyuGram. Tap Add to Home Screen, then tap the icon and choose the saved image. This shortcut opens the app without a web page. If AyuGram runs inside LiveContainer, use LiveContainer’s Launch App shortcut for AyuGram instead of Open App.";
 "Ayu.CustomIcon.ExportFailed" = "Couldn’t export the icon image.";
