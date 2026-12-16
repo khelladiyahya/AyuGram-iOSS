@@ -141,8 +141,13 @@ final class ProfileMemberHandler: ProfileActionHandler {
             gesture?.cancel()
             return
         }
+        let context = self.environment.context
         let anchor: ProfileMenuAnchor
-        if let node = sourceNode as? ContextExtractedContentContainingNode {
+        if member.id != context.account.peerId {
+            let chatController = context.sharedContext.makeChatController(context: context, chatLocation: .peer(id: member.id), subject: nil, botStart: nil, mode: .standard(.previewing), params: nil)
+            chatController.canReadHistory.set(false)
+            anchor = .preview(controller: chatController, sourceView: sourceNode.view, sourceRect: nil, passthroughTouches: true)
+        } else if let node = sourceNode as? ContextExtractedContentContainingNode {
             anchor = .extractedNode(node)
         } else {
             anchor = .button(sourceNode.view)

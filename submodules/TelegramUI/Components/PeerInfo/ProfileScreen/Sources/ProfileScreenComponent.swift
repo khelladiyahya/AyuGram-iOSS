@@ -4648,6 +4648,12 @@ final class ProfileScreenComponent: Component {
                 gesture?.cancel()
                 return
             }
+            if let component = self.component, id.hasPrefix("member_"), let rawId = Int64(id.dropFirst("member_".count)), EnginePeer.Id(rawId) != component.context.account.peerId {
+                let chatController = component.context.sharedContext.makeChatController(context: component.context, chatLocation: .peer(id: EnginePeer.Id(rawId)), subject: nil, botStart: nil, mode: .standard(.previewing), params: nil)
+                chatController.canReadHistory.set(false)
+                controller.menuPresenter.present(interaction.menu, tip: interaction.tip, anchor: .preview(controller: chatController, sourceView: extracted, sourceRect: nil, passthroughTouches: true), gesture: gesture, dismissed: {})
+                return
+            }
             controller.menuPresenter.present(interaction.menu, tip: interaction.tip, anchor: .row(extracted), gesture: gesture, dismissed: {})
         }
 

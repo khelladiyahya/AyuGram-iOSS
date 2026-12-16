@@ -31,8 +31,9 @@ import AvatarEditorScreen
 import PeerSelectionScreen
 import DeviceModel
 import DebugSettingsUI
+import SGSettingsUI
 
-enum SettingsSearchableItemIcon {
+enum SettingsSearchableItemIcon: Equatable {
     case profile
     case proxy
     case savedMessages
@@ -59,6 +60,7 @@ enum SettingsSearchableItemIcon {
     case myProfile
     case gift
     case powerSaving
+    case custom(UIImage?)
 }
 
 public enum SettingsSearchableItemPresentation {
@@ -4479,6 +4481,21 @@ func settingsSearchableItems(
             }
         )
         allItems.append(deleteAccount)
+        
+        for entry in ayuGramSettingsSearchEntries(context: context) {
+            allItems.append(SettingsSearchableItem(
+                id: entry.id,
+                title: entry.title,
+                alternate: entry.keywords,
+                icon: .custom(entry.icon),
+                breadcrumbs: entry.breadcrumbs,
+                present: { context, _, present in
+                    entry.open(context, { controller in
+                        present(.push, controller)
+                    })
+                }
+            ))
+        }
     
         return allItems
     }
@@ -4543,8 +4560,8 @@ func searchSettingsItems(items: [SettingsSearchableItem], query: String) -> [Set
 
     let queryTokens = stringTokens(query.lowercased())
     
-    var result: [SettingsSearchableItem] = []
-    for item in items {
+    var scored: [(index: Int, score: Double, item: SettingsSearchableItem)] = []
+    for (index, item) in items.enumerated() {
         guard item.isVisible || showAll else {
             continue
         }
@@ -4561,17 +4578,33 @@ func searchSettingsItems(items: [SettingsSearchableItem], query: String) -> [Set
             string += " \(item.breadcrumbs.suffix(from: 1).joined(separator: " "))"
         }
         
-        let tokens = stringTokens(string)
-        if showAll || matchStringTokens(tokens, with: queryTokens) {
+        var score: Double = 0.0
+        if showAll {
+            score = 1.0
+        } else {
+            score = ayuGramSettingsSearchScore(query: query, title: item.title, keywords: item.alternate, breadcrumbs: item.breadcrumbs)
+            if matchStringTokens(stringTokens(string), with: queryTokens) {
+                score = max(score, 0.9)
+            }
+        }
+        if score > 0.0 {
             var item = item
             if item.title.isEmpty && !item.isVisible, let id = item.id.base as? String {
                 item = item.withUpdatedTitle(id)
             }
-            result.append(item)
+            scored.append((index, score, item))
+        }
+    }
+    if !showAll {
+        scored.sort { lhs, rhs in
+            if lhs.score != rhs.score {
+                return lhs.score > rhs.score
+            }
+            return lhs.index < rhs.index
         }
     }
     
-    return result
+    return scored.map { $0.item }
 }
 
 public func handleSettingsPathUrl(context: AccountContext, path: String, navigationController: NavigationController) {

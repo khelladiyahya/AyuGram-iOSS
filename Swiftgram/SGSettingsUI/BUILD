@@ -56,6 +56,7 @@ swift_library(
         "//Swiftgram/AyuGramProfileExtras:AyuGramProfileExtras",
         "//Swiftgram/AyuSpotify:AyuSpotify",
         "//submodules/ChatListUI:ChatListUI",
+        "//submodules/LocationUI:LocationUI",
     ],
     visibility = [
         "//visibility:public",

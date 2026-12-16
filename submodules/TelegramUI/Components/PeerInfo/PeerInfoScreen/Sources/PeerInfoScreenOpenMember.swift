@@ -97,7 +97,11 @@ extension PeerInfoScreenNode {
         }
         
         let source: ContextContentSource
-        if let node = node as? ContextExtractedContentContainingNode {
+        if member.id != self.context.account.peerId {
+            let chatController = self.context.sharedContext.makeChatController(context: self.context, chatLocation: .peer(id: member.id), subject: nil, botStart: nil, mode: .standard(.previewing), params: nil)
+            chatController.canReadHistory.set(false)
+            source = .controller(ContextControllerContentSourceImpl(controller: chatController, sourceNode: node, passthroughTouches: true))
+        } else if let node = node as? ContextExtractedContentContainingNode {
             source = .extracted(PeerInfoMemberExtractedContentSource(sourceNode: node, keepInPlace: false, blurBackground: true, centerVertically: false, shouldBeDismissed: .single(false)))
         } else {
             source = .reference(PeerInfoContextReferenceContentSource(controller: controller, sourceView: node.view))

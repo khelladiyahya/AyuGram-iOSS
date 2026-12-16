@@ -8,6 +8,7 @@ import TelegramCore
 import AccountContext
 import TelegramPresentationData
 import SGStrings
+import SGSimpleSettings
 import AvatarNode
 
 private func ayuFloatingContainsFirstResponder(_ view: UIView) -> Bool {
@@ -543,8 +544,11 @@ final class AyuGramFloatingPanel: UIView, UIGestureRecognizerDelegate {
         self.bubble.transform = CGAffineTransform(scaleX: 0.4, y: 0.4)
         if self.bubbleCenter == nil, let layout = self.hostLayout {
             let margin = self.bubbleSize / 2.0 + 8.0
+            let corner = AyuGramFloatingCorner.current
+            let top = (layout.statusBarHeight ?? 20.0) + margin
             let bottom = layout.size.height - max(layout.intrinsicInsets.bottom, layout.safeInsets.bottom) - 64.0 - margin
-            let center = CGPoint(x: layout.size.width - layout.safeInsets.right - margin, y: max(bottom, (layout.statusBarHeight ?? 20.0) + margin))
+            let x = corner.isLeft ? layout.safeInsets.left + margin : layout.size.width - layout.safeInsets.right - margin
+            let center = CGPoint(x: x, y: corner.isTop ? top + 44.0 : max(bottom, top))
             self.bubbleCenter = center
             self.bubble.center = center
         }

@@ -40,6 +40,7 @@ private enum AyuProfileExtrasEntry: ItemListNodeEntry {
     case slider(id: Int, section: AyuProfileExtrasSection, key: AyuProfileExtrasSlider, value: Int32, enabled: Bool)
     case choice(id: Int, section: AyuProfileExtrasSection, key: AyuProfileExtrasAction, symbol: String, title: String, selected: Bool, enabled: Bool)
     case color(id: Int, section: AyuProfileExtrasSection, key: AyuProfileExtrasAction, symbol: String, title: String, color: UInt32?, label: String, enabled: Bool)
+    case bioPreview(id: Int, ayuBio: String?, telegramBio: String?)
 
     var section: ItemListSectionId {
         switch self {
@@ -61,6 +62,8 @@ private enum AyuProfileExtrasEntry: ItemListNodeEntry {
             return AyuProfileExtrasSection.nfts.rawValue
         case .username:
             return AyuProfileExtrasSection.usernames.rawValue
+        case .bioPreview:
+            return AyuProfileExtrasSection.bio.rawValue
         case let .slider(_, section, _, _, _), let .choice(_, section, _, _, _, _, _), let .color(_, section, _, _, _, _, _, _):
             return section.rawValue
         }
@@ -89,6 +92,8 @@ private enum AyuProfileExtrasEntry: ItemListNodeEntry {
         case let .username(id, _, _, _):
             return id
         case let .slider(id, _, _, _, _), let .choice(id, _, _, _, _, _, _), let .color(id, _, _, _, _, _, _, _):
+            return id
+        case let .bioPreview(id, _, _):
             return id
         }
     }
@@ -177,6 +182,8 @@ private enum AyuProfileExtrasEntry: ItemListNodeEntry {
                     arguments.perform(key)
                 }
             })
+        case let .bioPreview(_, ayuBio, telegramBio):
+            return AyuGramBioPreviewItem(data: presentationData, ayuBio: ayuBio, telegramBio: telegramBio, sectionId: self.section)
         }
     }
 }
@@ -970,6 +977,7 @@ private func ayuProfileExtrasEntries(data: PresentationData, model: AyuProfileEx
 
     entries.append(.header(id: 380, section: .bio, text: s("Ayu.ProfileExtras.BioSection")))
     let ayuBio = model.saved?.bio
+    entries.append(.bioPreview(id: 3801, ayuBio: ayuBio, telegramBio: model.telegramBio))
     entries.append(.action(id: 381, section: .bio, key: .ayuBio, symbol: "text.bubble.fill", title: ayuBio.map { ayuProfileBioPreview($0) } ?? s("Ayu.ProfileExtras.AyuBio"), enabled: editable && !model.bioBusy))
     entries.append(.action(id: 382, section: .bio, key: .telegramBio, symbol: "paperplane.fill", title: model.telegramBio.map { ayuProfileBioPreview($0) } ?? s("Ayu.ProfileExtras.TelegramBio"), enabled: !model.bioBusy))
     entries.append(.footer(id: 383, section: .bio, text: s("Ayu.ProfileExtras.BioInfo")))
