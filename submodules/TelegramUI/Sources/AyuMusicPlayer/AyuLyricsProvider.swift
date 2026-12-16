@@ -277,6 +277,16 @@ final class AyuLyricsProvider {
                 var score = AyuLyricsProvider.score(query: query, title: itemTitle, artist: itemArtist, duration: duration)
                 if let synced = item["syncedLyrics"] as? String, !synced.isEmpty {
                     score += 0.6
+                    if let duration, query.duration > 1.0, !query.isTempoShifted {
+                        let difference = abs(duration - query.duration)
+                        if difference <= 2.0 {
+                            score += 0.8
+                        } else if difference <= 4.0 {
+                            score += 0.3
+                        } else {
+                            score -= 0.8
+                        }
+                    }
                 }
                 if best == nil || score > best!.1 {
                     best = (item, score)
@@ -507,11 +517,17 @@ final class AyuLyricsProvider {
             guard let self else {
                 return .single((spicy, nil))
             }
-            if let spicy, !spicy.lines.isEmpty {
+            if let spicy, !spicy.lines.isEmpty, spicy.isSynced {
                 return self.match(query) |> map { match in (spicy, match) }
             }
             let exact = (spotifyURI?.hasPrefix("spotify:") ?? false) || (spotifyURI?.hasPrefix("applemusic:") ?? false)
             return self.lyrics(for: query, strictArtist: exact && !query.artist.isEmpty)
+            |> map { result -> (AyuLyrics?, AyuTrackMatch?) in
+                if let spicy, !spicy.lines.isEmpty, !(result.0?.isSynced ?? false) {
+                    return (spicy, result.1)
+                }
+                return result
+            }
         }
     }
 
@@ -567,8 +583,9 @@ final class AyuLyricsProvider {
                 let primary = AyuLyricsProvider.primaryArtist(query.artist)
                 var attempts: [Signal<[String: Any]?, NoError>] = []
                 if let match {
-                    attempts.append(self.lrclibGet(title: match.title, artist: match.artist, album: match.album, duration: match.duration))
-                    attempts.append(self.lrclibGet(title: match.title, artist: match.artist, album: nil, duration: match.duration))
+                    let getDuration = query.duration > 1.0 ? query.duration : match.duration
+                    attempts.append(self.lrclibGet(title: match.title, artist: match.artist, album: match.album, duration: getDuration))
+                    attempts.append(self.lrclibGet(title: match.title, artist: match.artist, album: nil, duration: getDuration))
                 }
                 if !query.artist.isEmpty {
                     attempts.append(self.lrclibGet(title: title, artist: query.artist, album: nil, duration: query.duration))
@@ -597,7 +614,7 @@ final class AyuLyricsProvider {
         }
     }
 
-    private func firstLyrics(_ attempts: [Signal<[String: Any]?, NoError>], duration: Double, key: String, audioDuration: Double, hinted: Bool, requiredArtist: String? = nil) -> Signal<AyuLyrics?, NoError> {
+    private func firstLyrics(_ attempts: [Signal<[String: Any]?, NoError>], duration: Double, key: String, diskKey: String? = nil, audioDuration: Double, hinted: Bool, requiredArtist: String? = nil) -> Signal<AyuLyrics?, NoError> {
         guard let first = attempts.first else {
             self.lock.lock()
             self.missingCache[key] = CFAbsoluteTimeGetCurrent()
@@ -617,13 +634,16 @@ final class AyuLyricsProvider {
                     self.lock.lock()
                     self.memoryCache[key] = lyrics
                     self.lock.unlock()
-                    self.queue.async {
-                        self.storeDisk(key, item: item)
+                    let storeKey = diskKey ?? key
+                    if diskKey == nil || lyrics.isSynced {
+                        self.queue.async {
+                            self.storeDisk(storeKey, item: item)
+                        }
                     }
                     if lyrics.isSynced || lyrics.lines.isEmpty {
                         return .single(lyrics)
                     }
-                    return self.firstLyrics(rest, duration: duration, key: key + "#synced", audioDuration: audioDuration, hinted: hinted, requiredArtist: requiredArtist)
+                    return self.firstLyrics(rest, duration: duration, key: key + "#synced", diskKey: storeKey, audioDuration: audioDuration, hinted: hinted, requiredArtist: requiredArtist)
                     |> map { better in
                         if let better, better.isSynced {
                             self.lock.lock()
@@ -635,7 +655,7 @@ final class AyuLyricsProvider {
                     }
                 }
             }
-            return self.firstLyrics(rest, duration: duration, key: key, audioDuration: audioDuration, hinted: hinted, requiredArtist: requiredArtist)
+            return self.firstLyrics(rest, duration: duration, key: key, diskKey: diskKey, audioDuration: audioDuration, hinted: hinted, requiredArtist: requiredArtist)
         }
     }
 

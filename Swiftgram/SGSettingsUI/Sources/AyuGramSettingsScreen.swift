@@ -15,7 +15,7 @@ import SGStrings
 import AyuSpotify
 
 private enum AyuScreenSection: Int32 {
-    case hero, ghost, hide, behavior, content, chats, sending, history, transfer, video, readAll, client, power, powerRules, update, security, support, assistant, donate, pages, other, searchField, search
+    case hero, ghost, hide, behavior, content, chats, sending, history, transfer, video, readAll, client, power, powerRules, update, security, support, assistant, donate, pages, other, search
 }
 
 private enum AyuScreenPage: Equatable {
@@ -114,14 +114,12 @@ private final class AyuScreenArguments {
     let open: (AyuScreenLink) -> Void
     let rule: (AyuGramPowerRule, Bool) -> Void
     let configureRule: (AyuGramPowerRule) -> Void
-    let search: (String) -> Void
 
-    init(toggle: @escaping (AyuScreenToggle, Bool) -> Void, open: @escaping (AyuScreenLink) -> Void, rule: @escaping (AyuGramPowerRule, Bool) -> Void, configureRule: @escaping (AyuGramPowerRule) -> Void, search: @escaping (String) -> Void) {
+    init(toggle: @escaping (AyuScreenToggle, Bool) -> Void, open: @escaping (AyuScreenLink) -> Void, rule: @escaping (AyuGramPowerRule, Bool) -> Void, configureRule: @escaping (AyuGramPowerRule) -> Void) {
         self.toggle = toggle
         self.open = open
         self.rule = rule
         self.configureRule = configureRule
-        self.search = search
     }
 }
 
@@ -133,14 +131,11 @@ private enum AyuScreenEntry: ItemListNodeEntry {
     case rule(id: Int, rule: AyuGramPowerRule, symbol: String, tint: AyuScreenTint, title: String, subtitle: String, value: Bool, enabled: Bool)
     case footer(id: Int, section: AyuScreenSection, text: String)
     case preview(id: Int, section: AyuScreenSection, kind: AyuScreenPreview)
-    case searchField(id: Int, query: String, placeholder: String)
 
     var section: ItemListSectionId {
         switch self {
         case .hero:
             return AyuScreenSection.hero.rawValue
-        case .searchField:
-            return AyuScreenSection.searchField.rawValue
         case let .header(_, section, _), let .footer(_, section, _):
             return section.rawValue
         case let .toggle(_, section, _, _, _, _, _, _, _):
@@ -165,8 +160,6 @@ private enum AyuScreenEntry: ItemListNodeEntry {
         case let .rule(id, _, _, _, _, _, _, _):
             return id
         case let .preview(id, _, _):
-            return id
-        case let .searchField(id, _, _):
             return id
         }
     }
@@ -230,12 +223,6 @@ private enum AyuScreenEntry: ItemListNodeEntry {
             case let .deletedEdited(dimmed):
                 return AyuGramDeletedEditedPreviewItem(data: presentationData, dimmed: dimmed, sectionId: self.section)
             }
-        case let .searchField(_, query, placeholder):
-            return ItemListSingleLineInputItem(presentationData: presentationData, systemStyle: .glass, title: NSAttributedString(), text: query, placeholder: placeholder, type: .regular(capitalization: false, autocorrection: false), returnKeyType: .search, clearType: .always, sectionId: self.section, textUpdated: { value in
-                arguments.search(value)
-            }, action: {}, cleared: {
-                arguments.search("")
-            }, dismissKeyboardOnEnter: true)
         }
     }
 }
@@ -1037,8 +1024,6 @@ private func ayuGramSettingsScreen(context: AccountContext, page: AyuScreenPage)
         NotificationCenter.default.post(name: AyuGramSettings.didChange, object: nil)
     }, configureRule: { rule in
         ayuPresentPowerRuleSheet(context: context, rule: rule, present: { presentController?($0) })
-    }, search: { query in
-        searchQuery.set(query)
     })
     let hasAppearance = ayuGramHasAppearanceEntry
     let _ = (contentSettingsConfiguration(network: context.account.network)
@@ -1056,10 +1041,13 @@ private func ayuGramSettingsScreen(context: AccountContext, page: AyuScreenPage)
             entries = ayuScreenApplySearch(entries: entries, query: query, data: data, privacy: settings.storedSnapshot, extra: settings.extra, client: settings.client, hasAppearance: hasAppearance)
         }
         let state = ItemListControllerState(presentationData: ItemListPresentationData(data), title: .text(page == .main ? "" : i18n(page.titleKey, data.strings.baseLanguageCode)), leftNavigationButton: nil, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: data.strings.Common_Back))
-        let listState = ItemListNodeState(presentationData: ItemListPresentationData(data), entries: entries, style: .blocks, animateChanges: true)
+        let listState = ItemListNodeState(presentationData: ItemListPresentationData(data), entries: entries, style: .blocks, initialScrollToItem: page == .main ? AyuSettingsSearchCoordinator.initialScrollToItem : nil, animateChanges: true)
         return (state, (listState, arguments))
     }
     let controller = ItemListController(context: context, state: signal)
+    if page == .main {
+        AyuSettingsSearchCoordinator.attach(to: controller, context: context, query: searchQuery)
+    }
     pushController = { [weak controller] next in
         (controller?.navigationController as? NavigationController)?.pushViewController(next)
     }
@@ -1646,30 +1634,13 @@ private func ayuSearchRank(_ records: [AyuSearchRecord], query: String) -> [AyuS
 
 private func ayuScreenApplySearch(entries: [AyuScreenEntry], query: String, data: PresentationData, privacy: AyuGramPrivacySettings, extra: AyuGramExtraSettings, client: AyuGramClientSettings, hasAppearance: Bool) -> [AyuScreenEntry] {
     let locale = data.strings.baseLanguageCode
-    let field = AyuScreenEntry.searchField(id: 1, query: query, placeholder: i18n("Ayu.Search.Placeholder", locale))
     let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
     if trimmed.isEmpty {
-        var result: [AyuScreenEntry] = []
-        var inserted = false
-        for entry in entries {
-            if !inserted && entry.stableId > 1 {
-                result.append(field)
-                inserted = true
-            }
-            result.append(entry)
-        }
-        if !inserted {
-            result.append(field)
-        }
-        return result
+        return entries
     }
     let all = ayuScreenAllEntries(data: data, privacy: privacy, extra: extra, client: client, hasAppearance: hasAppearance, update: nil)
     let matches = ayuSearchRank(ayuSearchRecords(entries: all, locale: locale), query: trimmed).prefix(40)
     var result: [AyuScreenEntry] = []
-    if let hero = entries.first(where: { $0.stableId == 0 }) {
-        result.append(hero)
-    }
-    result.append(field)
     if matches.isEmpty {
         result.append(.footer(id: 99_990, section: .search, text: i18n("Ayu.Search.Empty", locale)))
         return result

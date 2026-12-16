@@ -64,6 +64,7 @@ final class ProfileInfoCardView: UIView {
         /// A row drawn by a view of its own inside the row (business hours): the row keeps its tap, menu and highlight.
         var custom: ProfileInfoRowCustomContent?
         var button: Button?
+        var ayuLink: String?
         /// Where the separator under the row starts: the card's inset, or the text's after an icon (a bot's providers).
         var separatorInset: CGFloat?
     }
@@ -330,6 +331,7 @@ final class ProfileInfoRowView: ContextControllerSourceView {
     static let buttonTopSpacing: CGFloat = 18.0
     static let buttonTopWithoutText: CGFloat = 23.0
     static let buttonBottomSpacing: CGFloat = 16.0
+    static let ayuLinkSpacing: CGFloat = 6.0
 
     /// Where an action row's text starts: after a leading icon, else at the card's inset.
     static func actionTextX(_ row: ProfileInfoCardView.Row) -> CGFloat {
@@ -363,6 +365,8 @@ final class ProfileInfoRowView: ContextControllerSourceView {
     private var linkHighlight: LinkHighlightingNode?
     private var buttonView: ComponentView<Empty>?
     private var buttonSize = CGSize()
+    private let ayuLinkLabel = UILabel()
+    private var ayuLinkSize = CGSize()
 
     private var row: ProfileInfoCardView.Row?
     private var valueSize = CGSize()
@@ -419,13 +423,18 @@ final class ProfileInfoRowView: ContextControllerSourceView {
         self.moreView.addSubview(self.moreLabel)
         self.moreView.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(self.moreTapped)))
         self.extracted.contentView.addSubview(self.moreView)
+        self.ayuLinkLabel.isHidden = true
+        self.ayuLinkLabel.isUserInteractionEnabled = true
+        self.ayuLinkLabel.numberOfLines = 0
+        self.ayuLinkLabel.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(self.ayuLinkTapped)))
+        self.extracted.contentView.addSubview(self.ayuLinkLabel)
 
         self.targetViewForActivationProgress = self.extracted.contentView
         self.shouldBegin = { [weak self] point in
             guard let self else {
                 return false
             }
-            return !self.isOverIcon(point) && !self.isOverMore(point) && !self.isOverButton(point) && self.link(at: point) == nil
+            return !self.isOverIcon(point) && !self.isOverMore(point) && !self.isOverButton(point) && !self.isOverAyuLink(point) && self.link(at: point) == nil
         }
         self.activated = { [weak self] gesture, _ in
             guard let self, let row = self.row, row.hasMenu else {
@@ -460,7 +469,7 @@ final class ProfileInfoRowView: ContextControllerSourceView {
             if row.custom?.defersTaps == true {
                 return .fail
             }
-            if self.isOverIcon(point) || self.isOverMore(point) || self.isOverButton(point) {
+            if self.isOverIcon(point) || self.isOverMore(point) || self.isOverButton(point) || self.isOverAyuLink(point) {
                 return .fail
             }
             if self.customControl(at: point) != nil {
@@ -587,6 +596,17 @@ final class ProfileInfoRowView: ContextControllerSourceView {
 
     @objc private func moreTapped() {
         self.onExpand?(self.rowId)
+    }
+
+    @objc private func ayuLinkTapped() {
+        self.onButton?(self.rowId)
+    }
+
+    private func isOverAyuLink(_ point: CGPoint) -> Bool {
+        guard !self.ayuLinkLabel.isHidden else {
+            return false
+        }
+        return self.ayuLinkLabel.convert(self.ayuLinkLabel.bounds, to: self).insetBy(dx: -8.0, dy: -8.0).contains(point)
     }
 
     /// The about's button takes its own touches (its pressed look); the row's tap and menu stay off it.
@@ -793,8 +813,20 @@ final class ProfileInfoRowView: ContextControllerSourceView {
             valueComponentView.isUserInteractionEnabled = false
             self.extracted.contentView.insertSubview(valueComponentView, belowSubview: self.moreView)
         }
+        if let ayuLink = row.ayuLink, !ayuLink.isEmpty {
+            let linkText = NSAttributedString(string: ayuLink, attributes: [.font: Font.regular(13.0), .foregroundColor: colors.label, .underlineStyle: NSUnderlineStyle.single.rawValue])
+            self.ayuLinkLabel.attributedText = linkText
+            self.ayuLinkSize = ProfileTintText.labelSize(linkText, width: valueWidth, maximumNumberOfLines: 2)
+            self.ayuLinkLabel.isHidden = false
+            self.ayuLinkLabel.accessibilityLabel = ayuLink
+            self.ayuExpansionExtraHeight += ProfileInfoRowView.ayuLinkSpacing + self.ayuLinkSize.height
+        } else {
+            self.ayuLinkLabel.attributedText = nil
+            self.ayuLinkSize = CGSize()
+            self.ayuLinkLabel.isHidden = true
+        }
         if let ayuExpansionDelta {
-            self.ayuExpansionExtraHeight = ayuExpansionDelta
+            self.ayuExpansionExtraHeight += ayuExpansionDelta
         }
         if let collapse = row.collapse, !collapse.isExpanded {
             self.showsMore = profileRowShowsMore(isExpanded: collapse.isExpanded, isTruncated: self.valueExternal.layout?.truncated ?? false, collapsedLength: collapse.collapsedValue.length, fullLength: row.value.length)
@@ -857,6 +889,15 @@ final class ProfileInfoRowView: ContextControllerSourceView {
                 })
             }
         }
+        if let ayuLink = row.ayuLink, !ayuLink.isEmpty {
+            customActions.insert(UIAccessibilityCustomAction(name: ayuLink, actionHandler: { [weak self] _ in
+                guard let self else {
+                    return false
+                }
+                self.onButton?(self.rowId)
+                return true
+            }), at: 0)
+        }
         if let button = row.button {
             customActions.insert(UIAccessibilityCustomAction(name: button.title, actionHandler: { [weak self] _ in
                 guard let self else {
@@ -879,6 +920,9 @@ final class ProfileInfoRowView: ContextControllerSourceView {
         var textHeight = max(ProfileInfoCardView.valueLineHeight, self.valueSize.height)
         if row.extra != nil {
             textHeight += self.extraSize.height
+        }
+        if !self.ayuLinkLabel.isHidden {
+            textHeight += ProfileInfoRowView.ayuLinkSpacing + self.ayuLinkSize.height
         }
         return max(ProfileInfoCardView.oneLineRowHeight, ProfileInfoCardView.topPadding + ProfileInfoCardView.labelLineHeight + ProfileInfoCardView.labelValueSpacing + textHeight + ProfileInfoCardView.bottomPadding)
     }
@@ -1038,6 +1082,15 @@ final class ProfileInfoRowView: ContextControllerSourceView {
 
         if row.extra != nil, let extraComponentView = self.extraView.view {
             transition.setFrame(view: extraComponentView, frame: CGRect(x: ProfileInfoCardView.horizontalInset, y: valueY + max(ProfileInfoCardView.valueLineHeight, self.valueSize.height), width: self.extraSize.width, height: self.extraSize.height))
+        }
+        if !self.ayuLinkLabel.isHidden {
+            let linkY = valueY + max(ProfileInfoCardView.valueLineHeight, self.valueSize.height) + (row.extra != nil ? self.extraSize.height : 0.0) + ProfileInfoRowView.ayuLinkSpacing
+            transition.setFrame(view: self.ayuLinkLabel, frame: CGRect(x: ProfileInfoCardView.horizontalInset, y: linkY, width: self.ayuLinkSize.width, height: self.ayuLinkSize.height))
+            if let text = self.ayuLinkLabel.attributedText, text.length > 0, (text.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? UIColor) != colors.label {
+                let updated = NSMutableAttributedString(attributedString: text)
+                updated.addAttribute(.foregroundColor, value: colors.label, range: NSRange(location: 0, length: updated.length))
+                self.ayuLinkLabel.attributedText = updated
+            }
         }
         if let buttonTop = self.buttonTop(row: row), let buttonComponentView = self.buttonView?.view {
             transition.setFrame(view: buttonComponentView, frame: CGRect(origin: CGPoint(x: ProfileInfoCardView.horizontalInset, y: buttonTop), size: self.buttonSize))

@@ -1182,13 +1182,13 @@
 "Ayu.ChatList.Title" = "Список чатів";
 "Ayu.ChatList.Gradient" = "Градієнт";
 "Ayu.ChatList.UseGradient" = "Фон-градієнт";
-"Ayu.ChatList.GradientInfo" = "Свій градієнт за списком чатів. Якщо вибрати фото чи відео, градієнт вимкнеться.";
+"Ayu.ChatList.GradientInfo" = "Свій градієнт за списком чатів. Якщо вибрати фото чи відео, градієнт вимкнеться, але його налаштування збережуться.";
 "Ayu.ChatList.Colors" = "Кольори";
 "Ayu.ChatList.Color" = "Колір";
 "Ayu.ChatList.AddColor" = "Додати колір";
 "Ayu.ChatList.RemoveColor" = "Прибрати останній колір";
 "Ayu.ChatList.Style" = "Стиль";
-"Ayu.ChatList.Angle" = "Кут";
+"Ayu.ChatList.Angle" = "Напрямок градієнта";
 "Ayu.ChatList.Animated" = "Анімувати кольори";
 "Ayu.ChatList.SaveGradient" = "Зберегти в мої градієнти";
 "Ayu.ChatList.Presets" = "Готові";
@@ -1221,3 +1221,5 @@
 "Ayu.Search.Placeholder" = "Пошук у налаштуваннях";
 "Ayu.Search.Results" = "Результати";
 "Ayu.Search.Empty" = "Нічого не знайшлося. Спробуй інше слово";
+"Ayu.ChatList.AngleHint" = "Тягни стрілку, щоб задати напрямок градієнта.";
+"Ayu.ChatList.Speed" = "Швидкість анімації";

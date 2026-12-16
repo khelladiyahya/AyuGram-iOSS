@@ -1783,13 +1783,13 @@
 "Ayu.ChatList.Title" = "Список чатов";
 "Ayu.ChatList.Gradient" = "Градиент";
 "Ayu.ChatList.UseGradient" = "Фон-градиент";
-"Ayu.ChatList.GradientInfo" = "Свой градиент за списком чатов. Если выбрать фото или видео, градиент выключится.";
+"Ayu.ChatList.GradientInfo" = "Свой градиент за списком чатов. Если выбрать фото или видео, градиент выключится, но его настройки сохранятся.";
 "Ayu.ChatList.Colors" = "Цвета";
 "Ayu.ChatList.Color" = "Цвет";
 "Ayu.ChatList.AddColor" = "Добавить цвет";
 "Ayu.ChatList.RemoveColor" = "Убрать последний цвет";
 "Ayu.ChatList.Style" = "Стиль";
-"Ayu.ChatList.Angle" = "Угол";
+"Ayu.ChatList.Angle" = "Направление градиента";
 "Ayu.ChatList.Animated" = "Анимировать цвета";
 "Ayu.ChatList.SaveGradient" = "Сохранить в мои градиенты";
 "Ayu.ChatList.Presets" = "Готовые";
@@ -1822,3 +1822,5 @@
 "Ayu.Search.Placeholder" = "Поиск по настройкам";
 "Ayu.Search.Results" = "Результаты";
 "Ayu.Search.Empty" = "Ничего не нашлось. Попробуй другое слово";
+"Ayu.ChatList.AngleHint" = "Тяни стрелку, чтобы задать направление градиента.";
+"Ayu.ChatList.Speed" = "Скорость анимации";

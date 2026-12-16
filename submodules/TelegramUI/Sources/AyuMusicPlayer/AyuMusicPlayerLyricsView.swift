@@ -250,6 +250,18 @@ private final class AyuLyricWordLayer {
     }
 }
 
+private final class AyuLyricsAnimationDelegate: NSObject, CAAnimationDelegate {
+    private let completion: (Bool) -> Void
+
+    init(_ completion: @escaping (Bool) -> Void) {
+        self.completion = completion
+    }
+
+    func animationDidStop(_ anim: CAAnimation, finished flag: Bool) {
+        self.completion(flag)
+    }
+}
+
 final class AyuLyricLineView: UIView {
     let index: Int
     let line: AyuLyricLine
@@ -556,8 +568,33 @@ final class AyuLyricLineView: UIView {
             self.blurredView.transform = CGAffineTransform(scaleX: scale, y: scale)
         }
         if animated {
-            UIView.animate(withDuration: 0.6, delay: 0.0, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseInOut], animations: changes)
+            let layers = [self.crispView.layer, self.blurredView.layer]
+            let starts = layers.map { layer -> (opacity: Float, transform: CATransform3D) in
+                let current = layer.presentation() ?? layer
+                return (current.opacity, current.transform)
+            }
+            changes()
+            let range = AyuLyricsFrameRate.range
+            for (index, layer) in layers.enumerated() {
+                let opacity = CABasicAnimation(keyPath: "opacity")
+                opacity.fromValue = starts[index].opacity
+                opacity.toValue = layer.opacity
+                let transform = CABasicAnimation(keyPath: "transform")
+                transform.fromValue = NSValue(caTransform3D: starts[index].transform)
+                transform.toValue = NSValue(caTransform3D: layer.transform)
+                for animation in [opacity, transform] {
+                    animation.duration = 0.6
+                    animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                    animation.preferredFrameRateRange = range
+                }
+                layer.add(opacity, forKey: "ayuAppearanceOpacity")
+                layer.add(transform, forKey: "ayuAppearanceTransform")
+            }
         } else {
+            self.crispView.layer.removeAnimation(forKey: "ayuAppearanceOpacity")
+            self.crispView.layer.removeAnimation(forKey: "ayuAppearanceTransform")
+            self.blurredView.layer.removeAnimation(forKey: "ayuAppearanceOpacity")
+            self.blurredView.layer.removeAnimation(forKey: "ayuAppearanceTransform")
             changes()
         }
     }
@@ -770,6 +807,7 @@ final class AyuMusicPlayerLyricsView: UIView, UIScrollViewDelegate {
     private var isUserScrolling = false
     private var resumeTime: Double = 0.0
     private var layoutSize = CGSize()
+    private var needsInitialOffset = false
     private let font = (AyuGramFontOverride.font(size: 31.0, weight: .bold) ?? UIFont.systemFont(ofSize: 31.0, weight: .bold))
 
     var topInset: CGFloat = 0.0 {
@@ -896,7 +934,8 @@ final class AyuMusicPlayerLyricsView: UIView, UIScrollViewDelegate {
         if !self.footerView.isEmpty {
             self.contentView.addSubview(self.footerView)
         }
-        self.scrollView.setContentOffset(CGPoint(), animated: false)
+        self.needsInitialOffset = true
+        self.scrollView.setContentOffset(CGPoint(x: 0.0, y: -self.anchorY), animated: false)
     }
 
     private var anchorY: CGFloat {
@@ -960,8 +999,10 @@ final class AyuMusicPlayerLyricsView: UIView, UIScrollViewDelegate {
         self.scrollView.contentSize = CGSize(width: self.bounds.width, height: height)
         self.updateAppearance(animated: animated)
         if let active = self.activeIndex, !self.isUserScrolling {
+            self.needsInitialOffset = false
             self.scrollView.contentOffset = CGPoint(x: 0.0, y: self.targetOffset(for: active, frames: frames))
-        } else if self.activeIndex == nil && !self.isUserScrolling && self.lyrics?.isSynced == true {
+        } else if self.activeIndex == nil && !self.isUserScrolling && self.needsInitialOffset {
+            self.needsInitialOffset = false
             self.scrollView.contentOffset = CGPoint(x: 0.0, y: -self.anchorY)
         }
     }
@@ -1020,6 +1061,7 @@ final class AyuMusicPlayerLyricsView: UIView, UIScrollViewDelegate {
             return
         }
         let previous = self.activeIndex
+        self.needsInitialOffset = false
         let oldFrames = self.lineFrames
         let oldOffset = self.scrollView.contentOffset.y
         self.activeIndex = index
@@ -1055,12 +1097,20 @@ final class AyuMusicPlayerLyricsView: UIView, UIScrollViewDelegate {
                 view.transform = .identity
                 continue
             }
-            view.transform = CGAffineTransform(translationX: 0.0, y: delta + presentTy)
+            view.transform = .identity
             let order = lineIndex - pivot + 1
             let delay = order <= 0 ? 0.0 : min(0.36, Double(order) * 0.04)
-            UIView.animate(withDuration: 0.95, delay: delay, usingSpringWithDamping: 0.9, initialSpringVelocity: 0.0, options: [.allowUserInteraction, .curveEaseOut], animations: {
-                view.transform = .identity
-            }, completion: { [weak view, weak self] finished in
+            let spring = CASpringAnimation(keyPath: "transform.translation.y")
+            spring.mass = 1.0
+            spring.stiffness = 66.0
+            spring.damping = 14.6
+            spring.fromValue = delta + presentTy
+            spring.toValue = 0.0
+            spring.duration = spring.settlingDuration
+            spring.beginTime = view.layer.convertTime(CACurrentMediaTime(), from: nil) + delay
+            spring.fillMode = .backwards
+            spring.preferredFrameRateRange = AyuLyricsFrameRate.range
+            spring.delegate = AyuLyricsAnimationDelegate({ [weak view, weak self] finished in
                 guard finished, let view, let self else {
                     return
                 }
@@ -1068,6 +1118,7 @@ final class AyuMusicPlayerLyricsView: UIView, UIScrollViewDelegate {
                     view.isHidden = true
                 }
             })
+            view.layer.add(spring, forKey: "ayuLineShift")
         }
         self.updateAppearance(animated: animated)
     }

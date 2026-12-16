@@ -1788,13 +1788,13 @@
 "Ayu.ChatList.Title" = "Chat list";
 "Ayu.ChatList.Gradient" = "Gradient";
 "Ayu.ChatList.UseGradient" = "Gradient background";
-"Ayu.ChatList.GradientInfo" = "Your own gradient behind the chat list. Choosing a photo or video turns it off.";
+"Ayu.ChatList.GradientInfo" = "Your own gradient behind the chat list. Choosing a photo or video turns it off, and your gradient stays saved.";
 "Ayu.ChatList.Colors" = "Colors";
 "Ayu.ChatList.Color" = "Color";
 "Ayu.ChatList.AddColor" = "Add color";
 "Ayu.ChatList.RemoveColor" = "Remove last color";
 "Ayu.ChatList.Style" = "Style";
-"Ayu.ChatList.Angle" = "Angle";
+"Ayu.ChatList.Angle" = "Gradient direction";
 "Ayu.ChatList.Animated" = "Animate colors";
 "Ayu.ChatList.SaveGradient" = "Save to my gradients";
 "Ayu.ChatList.Presets" = "Presets";
@@ -1827,3 +1827,5 @@
 "Ayu.Search.Placeholder" = "Search settings";
 "Ayu.Search.Results" = "Results";
 "Ayu.Search.Empty" = "Nothing found. Try another word";
+"Ayu.ChatList.AngleHint" = "Drag the arrow to set where the gradient flows.";
+"Ayu.ChatList.Speed" = "Animation speed";

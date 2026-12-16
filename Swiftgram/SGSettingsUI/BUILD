@@ -57,6 +57,9 @@ swift_library(
         "//Swiftgram/AyuSpotify:AyuSpotify",
         "//submodules/ChatListUI:ChatListUI",
         "//submodules/LocationUI:LocationUI",
+        "//submodules/SearchUI:SearchUI",
+        "//submodules/SearchBarNode:SearchBarNode",
+        "//submodules/Components/ComponentDisplayAdapters",
     ],
     visibility = [
         "//visibility:public",

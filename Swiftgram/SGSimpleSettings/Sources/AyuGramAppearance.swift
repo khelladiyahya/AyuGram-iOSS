@@ -16,6 +16,7 @@ public struct AyuGramChatListGradient: Codable, Equatable {
     public var colors: [UInt32]
     public var angle: Double
     public var animated: Bool
+    public var speed: Double? = nil
 
     public init(name: String? = nil, colors: [UInt32], angle: Double = 135.0, animated: Bool = false) {
         self.name = name
@@ -29,6 +30,10 @@ public struct AyuGramChatListGradient: Codable, Equatable {
     }
 
     public static let maxColors = 4
+
+    public var resolvedSpeed: Double {
+        return min(3.0, max(0.25, self.speed ?? 1.0))
+    }
 
     public static let presets: [AyuGramChatListGradient] = [
         AyuGramChatListGradient(name: "Sunset", colors: [0xFF5F6D, 0xFFC371], angle: 135.0),
@@ -68,6 +73,7 @@ public struct AyuGramAppearanceSettings: Codable, Equatable {
     public var gradient: AyuGramChatListGradient? = nil
     public var gradientEnabled: Bool? = nil
     public var savedGradients: [AyuGramChatListGradient]? = nil
+    public var gradientDim: Float? = nil
     public init() {}
 
     public var activeGradient: AyuGramChatListGradient? {
@@ -75,6 +81,10 @@ public struct AyuGramAppearanceSettings: Codable, Equatable {
             return nil
         }
         return gradient
+    }
+
+    public var resolvedGradientDim: Float {
+        return min(0.9, max(0.0, self.gradientDim ?? 0.2))
     }
 }
 

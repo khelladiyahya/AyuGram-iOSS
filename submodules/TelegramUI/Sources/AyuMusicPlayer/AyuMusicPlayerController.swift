@@ -360,6 +360,8 @@ final class AyuMusicPlayerController: ViewController, OverlayAudioPlayerControll
     private var displayLink: CADisplayLink?
     private var smoothedLyricsTime: Double?
     private var smoothedLyricsStamp: Double = 0.0
+    private var smoothedLyricsRate: Double = 0.0
+    private var frameRateObservers: [NSObjectProtocol] = []
     private var appleMusicLiveSyncStamp: Double = 0.0
     private let statusDisposable = MetaDisposable()
     private let lyricsDisposable = MetaDisposable()
@@ -409,6 +411,9 @@ final class AyuMusicPlayerController: ViewController, OverlayAudioPlayerControll
             NotificationCenter.default.removeObserver(spotifyObserver)
         }
         self.displayLink?.invalidate()
+        for observer in self.frameRateObservers {
+            NotificationCenter.default.removeObserver(observer)
+        }
         self.statusDisposable.dispose()
         self.lyricsDisposable.dispose()
         self.artworkDisposable.dispose()
@@ -764,7 +769,7 @@ final class AyuMusicPlayerController: ViewController, OverlayAudioPlayerControll
             let hadSeek = self.lastSeekId != nil
             self.lastSeekId = state.status.seekId
             if hadSeek {
-                self.lyricsView.jump(to: self.currentPosition())
+                self.jumpLyrics(to: self.currentPosition())
             }
         }
 
@@ -900,7 +905,7 @@ final class AyuMusicPlayerController: ViewController, OverlayAudioPlayerControll
         }
         self.setPlaying(!state.isPaused, animated: hadStatus)
         if !trackChanged && hadStatus && abs(expected - position) > 1.5 {
-            self.lyricsView.jump(to: position)
+            self.jumpLyrics(to: position)
         }
         self.shufflePill.isActive = state.isShuffling
         self.shufflePill.alpha = state.canToggleShuffle ? 1.0 : 0.45
@@ -1184,7 +1189,7 @@ final class AyuMusicPlayerController: ViewController, OverlayAudioPlayerControll
             }
             self.updateLyricsAvailability(lyrics)
             self.applyMatch(match, generation: generation)
-            self.lyricsView.jump(to: self.currentPosition())
+            self.jumpLyrics(to: self.currentPosition())
         }))
     }
 
@@ -1432,14 +1437,14 @@ final class AyuMusicPlayerController: ViewController, OverlayAudioPlayerControll
             let target = max(0.0, min(time, max(0.0, status.duration - 0.5)))
             self.currentStatus = MediaPlayerStatus(generationTimestamp: CACurrentMediaTime(), duration: status.duration, dimensions: status.dimensions, timestamp: target, baseRate: status.baseRate, seekId: status.seekId, status: status.status, soundEnabled: status.soundEnabled)
             AyuSpotify.shared.seek(positionMs: Int(target * 1000.0))
-            self.lyricsView.jump(to: target)
+            self.jumpLyrics(to: target)
             return
         }
         self.control(.seek(max(0.0, time)))
         if let status = self.currentStatus {
             self.currentStatus = MediaPlayerStatus(generationTimestamp: CACurrentMediaTime(), duration: status.duration, dimensions: status.dimensions, timestamp: time, baseRate: status.baseRate, seekId: status.seekId, status: status.status, soundEnabled: status.soundEnabled)
         }
-        self.lyricsView.jump(to: time)
+        self.jumpLyrics(to: time)
     }
 
     private func toggleShuffle() {
@@ -1638,7 +1643,7 @@ final class AyuMusicPlayerController: ViewController, OverlayAudioPlayerControll
         self.updateModeButtons()
         self.layoutViews(animated: true)
         if mode == .lyrics {
-            self.lyricsView.jump(to: self.currentPosition())
+            self.jumpLyrics(to: self.currentPosition())
         }
     }
 
@@ -1701,9 +1706,17 @@ final class AyuMusicPlayerController: ViewController, OverlayAudioPlayerControll
         self.currentStatus = MediaPlayerStatus(generationTimestamp: now, duration: status.duration, dimensions: status.dimensions, timestamp: position, baseRate: status.baseRate, seekId: status.seekId, status: status.status, soundEnabled: status.soundEnabled)
     }
 
+    private func jumpLyrics(to time: Double) {
+        self.smoothedLyricsTime = nil
+        self.lyricsView.jump(to: time)
+    }
+
     private func tick() {
         if !self.lyricsContainer.isHidden {
             self.syncAppleMusicLive()
+            if self.source == .spotify, self.isPlaying, self.spotifyState?.track.uri.hasPrefix("spotify:") == true {
+                AyuSpotify.shared.resyncPosition()
+            }
         }
         let duration = self.currentStatus?.duration ?? self.currentTrack?.duration ?? 0.0
         let position = self.currentPosition()
@@ -1724,30 +1737,32 @@ final class AyuMusicPlayerController: ViewController, OverlayAudioPlayerControll
         if let scrubbing = self.scrubber.scrubbingPosition {
             self.smoothedLyricsTime = scrubbing
             self.smoothedLyricsStamp = now
+            self.smoothedLyricsRate = 0.0
             return scrubbing
         }
-        guard let previous = self.smoothedLyricsTime else {
+        var baseRate = 0.0
+        if let status = self.currentStatus, case .playing = status.status {
+            baseRate = max(0.1, status.baseRate)
+        }
+        guard let anchor = self.smoothedLyricsTime else {
             self.smoothedLyricsTime = position
             self.smoothedLyricsStamp = now
+            self.smoothedLyricsRate = baseRate
             return position
         }
-        let delta = max(0.0, min(0.1, now - self.smoothedLyricsStamp))
-        self.smoothedLyricsStamp = now
-        var predicted = previous
-        if let status = self.currentStatus, case .playing = status.status {
-            predicted += delta * status.baseRate
-        }
+        let predicted = anchor + max(0.0, now - self.smoothedLyricsStamp) * self.smoothedLyricsRate
         let error = position - predicted
-        let result: Double
-        if abs(error) > 0.35 {
-            result = position
-        } else if error < 0.0 {
-            result = predicted + error * min(1.0, delta * 4.0)
-        } else {
-            result = max(previous, predicted + error * min(1.0, delta * 8.0))
+        if baseRate == 0.0 || abs(error) > 1.2 {
+            self.smoothedLyricsTime = position
+            self.smoothedLyricsStamp = now
+            self.smoothedLyricsRate = baseRate
+            return position
         }
-        self.smoothedLyricsTime = result
-        return result
+        let correction = abs(error) < 0.004 ? 0.0 : max(-0.18, min(0.18, error / 0.6))
+        self.smoothedLyricsTime = predicted
+        self.smoothedLyricsStamp = now
+        self.smoothedLyricsRate = baseRate * (1.0 + correction)
+        return predicted
     }
 
     private func startDisplayLink() {
@@ -1758,14 +1773,23 @@ final class AyuMusicPlayerController: ViewController, OverlayAudioPlayerControll
             self?.tick()
         })
         let link = CADisplayLink(target: target, selector: #selector(AyuDisplayLinkTarget.tick))
-        link.preferredFrameRateRange = CAFrameRateRange(minimum: 30.0, maximum: 120.0, preferred: 120.0)
+        link.preferredFrameRateRange = AyuLyricsFrameRate.range
         link.add(to: .main, forMode: .common)
         self.displayLink = link
+        if self.frameRateObservers.isEmpty {
+            self.frameRateObservers = AyuLyricsFrameRate.observe({ [weak self] in
+                self?.displayLink?.preferredFrameRateRange = AyuLyricsFrameRate.range
+            })
+        }
     }
 
     private func stopDisplayLink() {
         self.displayLink?.invalidate()
         self.displayLink = nil
+        for observer in self.frameRateObservers {
+            NotificationCenter.default.removeObserver(observer)
+        }
+        self.frameRateObservers = []
     }
 
     private func updateQueueSource(state: SharedMediaPlayerItemPlaybackState) {
@@ -1934,7 +1958,7 @@ final class AyuMusicPlayerController: ViewController, OverlayAudioPlayerControll
         self.validLayout = layout
         self.layoutViews(animated: false)
         if isFirst, let status = self.currentStatus {
-            self.lyricsView.jump(to: status.timestamp)
+            self.jumpLyrics(to: status.timestamp)
         }
     }
 

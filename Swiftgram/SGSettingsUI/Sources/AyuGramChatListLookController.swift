@@ -9,10 +9,10 @@ import SGItemListUI
 import SGSimpleSettings
 import SGStrings
 
-private enum AyuChatListLookSection: Int32, SGItemListSection { case preview, gradient, colors, style, presets, saved, media, visibility, dim, blur, rows, reset }
+private enum AyuChatListLookSection: Int32, SGItemListSection { case preview, gradient, colors, style, speed, presets, saved, media, visibility, dim, blur, rows, reset }
 private enum AyuChatListLookToggle: Hashable { case gradient, animated, enabled, motion }
-private enum AyuChatListLookSlider: Hashable { case dim, blur, rows }
-private enum AyuChatListLookAction: Hashable { case addColor, removeColor, angle, save, photo, video, reset, color(Int), preset(Int), saved(Int) }
+private enum AyuChatListLookSlider: Hashable { case dim, blur, rows, speed }
+private enum AyuChatListLookAction: Hashable { case addColor, removeColor, setAngle(Int), save, photo, video, reset, color(Int), preset(Int), saved(Int) }
 private enum AyuChatListLookUnused: Hashable { case unused }
 private typealias AyuChatListLookArguments = SGItemListArguments<AyuChatListLookToggle, AyuChatListLookSlider, AyuChatListLookUnused, AyuChatListLookUnused, AyuChatListLookAction>
 private typealias AyuChatListLookSettingEntry = SGItemListUIEntry<AyuChatListLookSection, AyuChatListLookToggle, AyuChatListLookSlider, AyuChatListLookUnused, AyuChatListLookUnused, AyuChatListLookAction>
@@ -44,6 +44,7 @@ private enum AyuChatListLookEntry: ItemListNodeEntry {
     case preview(AyuGramAppearanceSettings)
     case setting(AyuChatListLookSettingEntry)
     case color(Int, Int, String, UInt32)
+    case angle(Int, Double, String, String)
     case gradientOption(Int, AyuChatListLookSection, Int, String, [UInt32], Double, Bool)
 
     var section: ItemListSectionId {
@@ -54,6 +55,8 @@ private enum AyuChatListLookEntry: ItemListNodeEntry {
             return value.section
         case .color:
             return AyuChatListLookSection.colors.rawValue
+        case .angle:
+            return AyuChatListLookSection.style.rawValue
         case let .gradientOption(_, section, _, _, _, _, _):
             return section.rawValue
         }
@@ -66,6 +69,8 @@ private enum AyuChatListLookEntry: ItemListNodeEntry {
         case let .setting(value):
             return value.stableId
         case let .color(id, _, _, _):
+            return id
+        case let .angle(id, _, _, _):
             return id
         case let .gradientOption(id, _, _, _, _, _, _):
             return id
@@ -86,6 +91,13 @@ private enum AyuChatListLookEntry: ItemListNodeEntry {
             let args = arguments as! AyuChatListLookArguments
             return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: title, label: ayuHexString(value), labelStyle: .color(UIColor(rgb: value)), sectionId: self.section, style: .blocks, action: {
                 args.action(.color(index))
+            }, tag: AyuChatListColorTag(index: index))
+        case let .angle(_, angle, title, hint):
+            let args = arguments as! AyuChatListLookArguments
+            return AyuGramParticleDirectionItem(data: presentationData, direction: angle, sectionId: self.section, title: title, hint: hint, allowsAuto: false, updated: { value in
+                if let value {
+                    args.action(.setAngle(Int(value.rounded())))
+                }
             })
         case let .gradientOption(_, section, index, title, colors, angle, selected):
             let args = arguments as! AyuChatListLookArguments
@@ -100,8 +112,19 @@ private enum AyuChatListLookEntry: ItemListNodeEntry {
     }
 }
 
+private struct AyuChatListColorTag: ItemListItemTag {
+    let index: Int
+
+    func isEqual(to other: ItemListItemTag) -> Bool {
+        if let other = other as? AyuChatListColorTag {
+            return other.index == self.index
+        }
+        return false
+    }
+}
+
 @available(iOS 14.0, *)
-private final class AyuChatListColorPicker: NSObject, UIColorPickerViewControllerDelegate {
+private final class AyuChatListColorPicker: NSObject, UIColorPickerViewControllerDelegate, UIPopoverPresentationControllerDelegate {
     let index: Int
     let completion: (Int, UIColor) -> Void
 
@@ -120,6 +143,10 @@ private final class AyuChatListColorPicker: NSObject, UIColorPickerViewControlle
         if !continuously {
             self.completion(self.index, color)
         }
+    }
+
+    func adaptivePresentationStyle(for controller: UIPresentationController, traitCollection: UITraitCollection) -> UIModalPresentationStyle {
+        return .none
     }
 }
 
@@ -143,6 +170,7 @@ public func ayuGramChatListLookController(context: AccountContext) -> ViewContro
     let mediaPicker = AyuGramAppearanceMediaChooser(context: context, scope: .chatList)
     var presentNative: ((UIViewController) -> Void)?
     var colorPickerDelegate: NSObject?
+    var colorAnchor: ((Int) -> UIView?)?
     let changes = Signal<Int, NoError> { subscriber in
         subscriber.putNext(0)
         let observer = NotificationCenter.default.addObserver(forName: AyuGramAppearance.didChange, object: nil, queue: .main) { _ in subscriber.putNext(0) }
@@ -159,9 +187,6 @@ public func ayuGramChatListLookController(context: AccountContext) -> ViewContro
                 }
                 if value {
                     settings.chatList = true
-                    if settings.dim > 0.3 {
-                        settings.dim = 0.2
-                    }
                 }
                 settings.gradientEnabled = value
             case .animated:
@@ -179,7 +204,16 @@ public func ayuGramChatListLookController(context: AccountContext) -> ViewContro
         AyuGramAppearance.shared.updateForScope(.chatList) { settings in
             switch key {
             case .dim:
-                settings.dim = Float(value) / 100
+                if settings.chatList && settings.activeGradient != nil {
+                    settings.gradientDim = Float(value) / 100
+                } else {
+                    settings.dim = Float(value) / 100
+                }
+            case .speed:
+                if var gradient = settings.gradient {
+                    gradient.speed = Double(value) / 100
+                    settings.gradient = gradient
+                }
             case .blur:
                 settings.blur = Float(value) / 100
             case .rows:
@@ -202,10 +236,9 @@ public func ayuGramChatListLookController(context: AccountContext) -> ViewContro
                     gradient.colors.removeLast()
                 }
             }
-        case .angle:
+        case let .setAngle(value):
             ayuUpdateGradient { gradient in
-                let next = gradient.angle + 45.0
-                gradient.angle = next >= 360.0 ? next - 360.0 : next
+                gradient.angle = Double(((value % 360) + 360) % 360)
             }
         case .save:
             let settings = AyuGramAppearance.shared.settings
@@ -244,6 +277,16 @@ public func ayuGramChatListLookController(context: AccountContext) -> ViewContro
                 let delegate = AyuChatListColorPicker(index: index, completion: apply)
                 colorPickerDelegate = delegate
                 picker.delegate = delegate
+                picker.modalPresentationStyle = .popover
+                picker.preferredContentSize = CGSize(width: 320.0, height: 440.0)
+                if let popover = picker.popoverPresentationController {
+                    popover.delegate = delegate
+                    if let anchor = colorAnchor?(index) {
+                        popover.sourceView = anchor
+                        popover.sourceRect = anchor.bounds
+                        popover.permittedArrowDirections = [.up, .down]
+                    }
+                }
                 presentNative?(picker)
             } else {
                 let alert = UIAlertController(title: i18n("Ayu.ChatList.Color", locale), message: nil, preferredStyle: .alert)
@@ -309,6 +352,8 @@ public func ayuGramChatListLookController(context: AccountContext) -> ViewContro
         let settings = AyuGramAppearance.shared.effectiveSettings(for: .chatList)
         let locale = data.strings.baseLanguageCode
         let gradientOn = settings.gradientEnabled == true && settings.gradient?.isValid == true
+        let gradientShown = settings.gradient?.isValid == true || gradientOn
+        let gradientActive = settings.chatList && settings.activeGradient != nil
         let gradient = settings.gradient ?? AyuGramChatListGradient.presets[0]
         var custom: [AyuChatListLookEntry] = [.preview(settings)]
         var entries: [AyuChatListLookSettingEntry] = [
@@ -316,7 +361,7 @@ public func ayuGramChatListLookController(context: AccountContext) -> ViewContro
             .toggle(id: 2, section: .gradient, settingName: .gradient, value: gradientOn, text: i18n("Ayu.ChatList.UseGradient", locale), enabled: true),
             .notice(id: 3, section: .gradient, text: i18n("Ayu.ChatList.GradientInfo", locale))
         ]
-        if gradientOn {
+        if gradientShown {
             entries.append(.header(id: 10, section: .colors, text: i18n("Ayu.ChatList.Colors", locale), badge: nil))
             for (index, color) in gradient.colors.prefix(AyuGramChatListGradient.maxColors).enumerated() {
                 custom.append(.color(11 + index, index, i18n("Ayu.ChatList.Color", locale) + " " + String(index + 1), color))
@@ -329,11 +374,17 @@ public func ayuGramChatListLookController(context: AccountContext) -> ViewContro
             }
             entries += [
                 .header(id: 30, section: .style, text: i18n("Ayu.ChatList.Style", locale), badge: nil),
-                .action(id: 31, section: .style, actionType: .angle, text: i18n("Ayu.ChatList.Angle", locale) + ": " + String(Int(gradient.angle.rounded())) + "°", kind: .generic),
                 .toggle(id: 32, section: .style, settingName: .animated, value: gradient.animated, text: i18n("Ayu.ChatList.Animated", locale), enabled: true),
-                .action(id: 34, section: .style, actionType: .save, text: i18n("Ayu.ChatList.SaveGradient", locale), kind: .generic),
-                .header(id: 40, section: .presets, text: i18n("Ayu.ChatList.Presets", locale), badge: nil)
+                .action(id: 34, section: .style, actionType: .save, text: i18n("Ayu.ChatList.SaveGradient", locale), kind: .generic)
             ]
+            custom.append(.angle(31, gradient.angle, i18n("Ayu.ChatList.Angle", locale), i18n("Ayu.ChatList.AngleHint", locale)))
+            if gradient.animated {
+                entries += [
+                    .header(id: 36, section: .speed, text: i18n("Ayu.ChatList.Speed", locale), badge: nil),
+                    .rangedPercentageSlider(id: 37, section: .speed, settingName: .speed, value: Int32((gradient.resolvedSpeed * 100).rounded()), minimum: 25, maximum: 300)
+                ]
+            }
+            entries.append(.header(id: 40, section: .presets, text: i18n("Ayu.ChatList.Presets", locale), badge: nil))
             for (index, preset) in AyuGramChatListGradient.presets.enumerated() {
                 let selected = preset.colors == gradient.colors && preset.angle == gradient.angle
                 custom.append(.gradientOption(41 + index, .presets, index, preset.name ?? String(index + 1), preset.colors, preset.angle, selected))
@@ -359,7 +410,7 @@ public func ayuGramChatListLookController(context: AccountContext) -> ViewContro
         }
         entries += [
             .header(id: 105, section: .dim, text: i18n("Ayu.BackgroundDimming", locale), badge: nil),
-            .rangedPercentageSlider(id: 106, section: .dim, settingName: .dim, value: Int32((settings.dim * 100).rounded()), minimum: 20, maximum: 90)
+            .rangedPercentageSlider(id: 106, section: .dim, settingName: .dim, value: Int32(((gradientActive ? settings.resolvedGradientDim : settings.dim) * 100).rounded()), minimum: gradientActive ? 0 : 20, maximum: 90)
         ]
         if !gradientOn {
             entries += [
@@ -382,12 +433,21 @@ public func ayuGramChatListLookController(context: AccountContext) -> ViewContro
         guard let controller else {
             return
         }
-        if let popover = next.popoverPresentationController {
+        if let popover = next.popoverPresentationController, popover.sourceView == nil {
             popover.sourceView = controller.view
             popover.sourceRect = CGRect(x: controller.view.bounds.midX, y: controller.view.bounds.midY, width: 1.0, height: 1.0)
             popover.permittedArrowDirections = []
         }
         controller.present(next, animated: true)
+    }
+    colorAnchor = { [weak controller] index in
+        var result: UIView?
+        controller?.forEachItemNode { node in
+            if let node = node as? ItemListDisclosureItemNode, let tag = node.tag as? AyuChatListColorTag, tag.index == index {
+                result = node.view
+            }
+        }
+        return result
     }
     controller.didDisappear = { _ in
         let _ = colorPickerDelegate

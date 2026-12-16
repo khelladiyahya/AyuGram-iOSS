@@ -1466,9 +1466,9 @@ final class ProfileScreenComponent: Component {
                 // The rows' text is built in the sentinel colours, the same in both looks; the cards draw it in `cardColors`
                 // as layers whose colours animate on the look switch (`ProfileInfoRowView.tinted`).
                 var infoRows = ProfileScreenComponent.infoRows(content.infoRows, rowContext: snapshot.rowContext, textContext: textContext, strings: environment.strings, colors: .textSentinels)
-                self.ayuBioSwitch = snapshot.isMediaOnly ? nil : ayuProfileBioSwitch(data: component.data)
+                self.ayuBioSwitch = snapshot.isMediaOnly || self.core.ayuDesigner.info?.designing == true ? nil : ayuProfileBioSwitch(data: component.data)
                 if let ayuBioSwitch = self.ayuBioSwitch, let index = infoRows.firstIndex(where: { $0.row.id == "bio" }), infoRows[index].row.button == nil {
-                    infoRows[index].row.button = ProfileInfoCardView.Row.Button(title: ayuProfileBioSwitchTitle(ayuShown: ayuBioSwitch.ayuShown, strings: environment.strings))
+                    infoRows[index].row.ayuLink = ayuProfileBioSwitchTitle(ayuShown: ayuBioSwitch.ayuShown, strings: environment.strings)
                 }
                 var infoInteractions = Dictionary(infoRows.map { ($0.row.id, $0.interaction) }, uniquingKeysWith: { first, _ in first })
                 let infoRowHeights = self.infoCardView.measure(rows: infoRows.map(\.row), width: cardWidth, context: component.context, theme: theme, colors: cardColors, transition: transition)
@@ -4571,7 +4571,7 @@ final class ProfileScreenComponent: Component {
         private var ayuBioSwitch: (rawId: Int64, ayuShown: Bool)?
 
         private func ayuRowButtonTapped(_ id: String) {
-            if id == "bio", let ayuBioSwitch = self.ayuBioSwitch {
+            if id == "bio", self.ayuBioSwitch != nil, let ayuBioSwitch = ayuProfileBioSwitch(data: self.component?.data) {
                 AyuGramBioChoice.shared.toggle(rawId: ayuBioSwitch.rawId)
                 self.expandedRowIds.remove("bio")
                 self.state?.updated(transition: ComponentTransition(animation: .curve(duration: 0.35, curve: .slide)))

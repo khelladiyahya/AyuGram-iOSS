@@ -71,14 +71,23 @@ private final class AyuSpotifyRemoteBackend: NSObject, AyuSpotifyBackend, SPTApp
     }
 
     private func refreshState() {
+        let sentAt = CACurrentMediaTime()
         self.appRemote?.playerAPI?.getPlayerState({ [weak self] result, _ in
             if let state = result as? SPTAppRemotePlayerState {
-                self?.publish(state)
+                let now = CACurrentMediaTime()
+                self?.publish(state, receivedAt: now - min(0.25, max(0.0, now - sentAt) * 0.5))
             }
         })
     }
 
-    private func publish(_ playerState: SPTAppRemotePlayerState) {
+    func requestState() {
+        guard let remote = self.appRemote, remote.isConnected else {
+            return
+        }
+        self.refreshState()
+    }
+
+    private func publish(_ playerState: SPTAppRemotePlayerState, receivedAt: Double = CACurrentMediaTime()) {
         let track = playerState.track
         self.lastTrack = track
         let repeatMode: AyuSpotifyRepeatMode
@@ -94,7 +103,7 @@ private final class AyuSpotifyRemoteBackend: NSObject, AyuSpotifyBackend, SPTApp
         let value = AyuSpotifyPlayerState(
             track: AyuSpotifyTrack(uri: track.uri, name: track.name, artist: track.artist.name, album: track.album.name, durationMs: Int(track.duration), isSaved: track.isSaved, isEpisode: track.isEpisode || track.isPodcast, isAdvertisement: track.isAdvertisement),
             positionMs: playerState.playbackPosition,
-            receivedAt: CACurrentMediaTime(),
+            receivedAt: receivedAt,
             isPaused: playerState.isPaused,
             playbackSpeed: Double(playerState.playbackSpeed),
             contextTitle: playerState.contextTitle,

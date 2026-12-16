@@ -111,6 +111,12 @@ public protocol AyuSpotifyBackend: AnyObject {
     func setSaved(uri: String, saved: Bool, completion: @escaping (Bool) -> Void)
     func fetchArtwork(trackURI: String, side: CGFloat, completion: @escaping (UIImage?) -> Void)
     func openSpotify(uri: String?)
+    func requestState()
+}
+
+public extension AyuSpotifyBackend {
+    func requestState() {
+    }
 }
 
 private enum AyuSpotifyKeychain {
@@ -826,6 +832,18 @@ public final class AyuSpotify {
         self.setConnection(self.backend == nil ? .unavailable : (self.clientId.isEmpty ? .notConfigured : .disconnected))
     }
 
+    private var lastPositionResync: Double = 0.0
+
+    public func resyncPosition() {
+        assert(Thread.isMainThread)
+        let now = CACurrentMediaTime()
+        guard now - self.lastPositionResync >= 2.0, self.isActive, self.isRemoteConnected, let state = self.spotifyState, !state.isPaused else {
+            return
+        }
+        self.lastPositionResync = now
+        self.backend?.requestState()
+    }
+
     public func backendDidUpdate(state: AyuSpotifyPlayerState) {
         self.savedCache[state.track.uri] = state.track.isSaved
         self.updateState(state)
@@ -878,7 +896,10 @@ public final class AyuSpotify {
             var request = URLRequest(url: url)
             request.httpMethod = "GET"
             request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+            let sentAt = CACurrentMediaTime()
             self.session.dataTask(with: request, completionHandler: { [weak self] data, response, _ in
+                let arrivedAt = CACurrentMediaTime()
+                let measuredAt = arrivedAt - min(0.6, max(0.0, arrivedAt - sentAt) * 0.5)
                 DispatchQueue.main.async {
                     guard let self else {
                         return
@@ -902,7 +923,7 @@ public final class AyuSpotify {
                     if status == 200, let data, let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
                         self.lastError = nil
                         self.setConnection(.connected)
-                        if let parsed = self.parseWebPlayerState(json) {
+                        if let parsed = self.parseWebPlayerState(json, receivedAt: measuredAt) {
                             self.updateState(parsed)
                             self.fetchSavedStateIfNeeded(trackURI: parsed.track.uri)
                         } else {
@@ -917,13 +938,13 @@ public final class AyuSpotify {
         })
     }
 
-    private func parseWebPlayerState(_ json: [String: Any]) -> AyuSpotifyPlayerState? {
+    private func parseWebPlayerState(_ json: [String: Any], receivedAt: Double = CACurrentMediaTime()) -> AyuSpotifyPlayerState? {
         let playingType = (json["currently_playing_type"] as? String) ?? "track"
         let isAd = playingType == "ad"
         guard let item = json["item"] as? [String: Any] else {
             if isAd {
                 let track = AyuSpotifyTrack(uri: "spotify:ad", name: "Advertisement", artist: "Spotify", album: "", durationMs: 0, isSaved: false, isEpisode: false, isAdvertisement: true)
-                return AyuSpotifyPlayerState(track: track, positionMs: (json["progress_ms"] as? NSNumber)?.intValue ?? 0, receivedAt: CACurrentMediaTime(), isPaused: !(json["is_playing"] as? Bool ?? false), playbackSpeed: 1.0, contextTitle: "", contextURI: "", isShuffling: false, repeatMode: .off, canSkipNext: false, canSkipPrevious: false, canSeek: false, canToggleShuffle: false, canRepeatTrack: false, canRepeatContext: false)
+                return AyuSpotifyPlayerState(track: track, positionMs: (json["progress_ms"] as? NSNumber)?.intValue ?? 0, receivedAt: receivedAt, isPaused: !(json["is_playing"] as? Bool ?? false), playbackSpeed: 1.0, contextTitle: "", contextURI: "", isShuffling: false, repeatMode: .off, canSkipNext: false, canSkipPrevious: false, canSeek: false, canToggleShuffle: false, canRepeatTrack: false, canRepeatContext: false)
             }
             return nil
         }
@@ -975,7 +996,7 @@ public final class AyuSpotify {
         return AyuSpotifyPlayerState(
             track: track,
             positionMs: positionMs,
-            receivedAt: CACurrentMediaTime(),
+            receivedAt: receivedAt,
             isPaused: isPaused,
             playbackSpeed: 1.0,
             contextTitle: contextTitle,

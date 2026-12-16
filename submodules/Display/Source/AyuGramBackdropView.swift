@@ -41,7 +41,7 @@ public final class AyuGramBackdropView: UIView {
         didSet { applyRowTint(AyuGramAppearance.shared.effectiveSettings(for: scope)) }
     }
     public var overlayColor: UIColor = .systemBackground {
-        didSet { dimView.backgroundColor = overlayColor.withAlphaComponent(CGFloat(AyuGramAppearance.shared.effectiveSettings(for: scope).dim)) }
+        didSet { dimView.backgroundColor = overlayColor.withAlphaComponent(dimAmount(AyuGramAppearance.shared.effectiveSettings(for: scope))) }
     }
     public init(scope: Scope) {
         self.scope = scope
@@ -116,10 +116,16 @@ public final class AyuGramBackdropView: UIView {
         blurView.isHidden = !blurAllowed
         blurView.effect = blurAllowed ? UIBlurEffect(style: .regular) : nil
         blurView.alpha = blurAllowed ? CGFloat(settings.blur) : 0.0
-        dimView.backgroundColor = overlayColor.withAlphaComponent(CGFloat(settings.dim))
+        dimView.backgroundColor = overlayColor.withAlphaComponent(dimAmount(settings))
         applyRowTint(settings)
         updatePlayback()
         visibilityChanged?(nextURL != nil || gradient != nil)
+    }
+    private func dimAmount(_ settings: AyuGramAppearanceSettings) -> CGFloat {
+        if scope == .chatList && settings.chatList && settings.activeGradient != nil {
+            return CGFloat(settings.resolvedGradientDim)
+        }
+        return CGFloat(settings.dim)
     }
     private func applyGradient(_ gradient: AyuGramChatListGradient?) {
         if appliedGradient == gradient {
@@ -160,7 +166,7 @@ public final class AyuGramBackdropView: UIView {
             let animation = CABasicAnimation(keyPath: "colors")
             animation.fromValue = colors
             animation.toValue = shifted
-            animation.duration = 6.0
+            animation.duration = 6.0 / gradient.resolvedSpeed
             animation.autoreverses = true
             animation.repeatCount = .infinity
             animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)

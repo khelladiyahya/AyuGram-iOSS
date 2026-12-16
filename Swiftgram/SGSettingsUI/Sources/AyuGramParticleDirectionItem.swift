@@ -5,17 +5,24 @@ import SwiftSignalKit
 import TelegramPresentationData
 import ItemListUI
 import SGStrings
+import GlassBackgroundComponent
 
 final class AyuGramParticleDirectionItem: ListViewItem, ItemListItem {
     let data: ItemListPresentationData
     let direction: Double?
     let sectionId: ItemListSectionId
+    let title: String?
+    let hint: String?
+    let allowsAuto: Bool
     let updated: (Double?) -> Void
 
-    init(data: ItemListPresentationData, direction: Double?, sectionId: ItemListSectionId, updated: @escaping (Double?) -> Void) {
+    init(data: ItemListPresentationData, direction: Double?, sectionId: ItemListSectionId, title: String? = nil, hint: String? = nil, allowsAuto: Bool = true, updated: @escaping (Double?) -> Void) {
         self.data = data
         self.direction = direction
         self.sectionId = sectionId
+        self.title = title
+        self.hint = hint
+        self.allowsAuto = allowsAuto
         self.updated = updated
     }
 
@@ -40,6 +47,7 @@ final class AyuGramParticleDirectionItem: ListViewItem, ItemListItem {
 private final class AyuGramParticleDirectionNode: ListViewItemNode {
     private let card = UIView()
     private let title = UILabel()
+    private let resetGlass = GlassBackgroundView()
     private let reset = UIButton(type: .system)
     private let dial = AyuGramParticleDial(frame: .zero)
     private let hint = UILabel()
@@ -49,7 +57,8 @@ private final class AyuGramParticleDirectionNode: ListViewItemNode {
         view.addSubview(card)
         card.layer.cornerCurve = .continuous
         card.addSubview(title)
-        card.addSubview(reset)
+        card.addSubview(resetGlass)
+        resetGlass.contentView.addSubview(reset)
         card.addSubview(dial)
         card.addSubview(hint)
         title.numberOfLines = 0
@@ -57,7 +66,6 @@ private final class AyuGramParticleDirectionNode: ListViewItemNode {
         hint.numberOfLines = 0
         hint.textAlignment = .center
         hint.isAccessibilityElement = false
-        reset.layer.cornerRadius = 22
         reset.addTarget(self, action: #selector(resetDirection), for: .touchUpInside)
     }
 
@@ -75,22 +83,25 @@ private final class AyuGramParticleDirectionNode: ListViewItemNode {
         let auto = i18n("Ayu.ParticlesDirectionAuto", locale)
         card.backgroundColor = list.itemBlocksBackgroundColor
         card.layer.cornerRadius = itemListHasRoundedBlockLayout(params) ? 28 : 0
-        reset.isHidden = item.direction == nil
+        let showsReset = item.allowsAuto && item.direction != nil
+        resetGlass.isHidden = !showsReset
         reset.setTitle(auto, for: .normal)
         reset.setTitleColor(list.itemAccentColor, for: .normal)
         reset.titleLabel?.font = Font.medium(min(17, fontSize * 0.87))
-        reset.backgroundColor = list.itemAccentColor.withAlphaComponent(0.12)
-        let buttonWidth = max(68, ceil(reset.sizeThatFits(CGSize(width: width, height: 44)).width) + 20)
+        reset.backgroundColor = .clear
+        let buttonWidth = max(68, ceil(reset.sizeThatFits(CGSize(width: width, height: 44)).width) + 24)
         title.font = Font.medium(fontSize)
         title.textColor = list.itemPrimaryTextColor
-        title.text = i18n("Ayu.ParticlesDirection", locale)
-        let titleWidth = max(1, width - inset * 2 - buttonWidth - 8)
+        title.text = item.title ?? i18n("Ayu.ParticlesDirection", locale)
+        let titleWidth = max(1, width - inset * 2 - (item.allowsAuto ? buttonWidth + 8 : 0))
         let headerHeight = max(44, ceil(title.sizeThatFits(CGSize(width: titleWidth, height: .greatestFiniteMagnitude)).height))
         title.frame = CGRect(x: inset, y: 8, width: titleWidth, height: headerHeight)
-        reset.frame = CGRect(x: width - inset - buttonWidth, y: 8 + (headerHeight - 44) / 2, width: buttonWidth, height: 44)
+        resetGlass.frame = CGRect(x: width - inset - buttonWidth, y: 8 + (headerHeight - 40) / 2, width: buttonWidth, height: 40)
+        resetGlass.update(size: resetGlass.bounds.size, cornerRadius: 20, isDark: item.data.theme.overallDarkAppearance, tintColor: .init(kind: .panel), isInteractive: true, transition: .immediate)
+        reset.frame = resetGlass.bounds
         dial.frame = CGRect(x: floor((width - diameter) / 2), y: title.frame.maxY + 2, width: diameter, height: diameter)
         dial.configure(item, auto: auto, label: title.text)
-        hint.text = i18n("Ayu.ParticlesDirectionHint", locale)
+        hint.text = item.hint ?? i18n("Ayu.ParticlesDirectionHint", locale)
         hint.textColor = list.itemSecondaryTextColor
         hint.font = Font.regular(max(13, fontSize * 0.78))
         let hintWidth = max(1, min(380, width - inset * 2))
@@ -312,6 +323,10 @@ private final class AyuGramParticleDial: UIView {
         if let angle = drag?.update(at: offset, ended: sender.state == .ended), angle != direction {
             direction = angle
             refresh()
+            if sender.state == .changed, angle != savedDirection {
+                savedDirection = angle
+                onChange?(angle)
+            }
         }
         if sender.state == .ended {
             drag = nil
