@@ -1183,7 +1183,11 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
         if let index = rootTabController.controllers.firstIndex(where: { $0 === self.accountSettingsController }) {
             rootTabController.selectedIndex = index
         } else if let accountSettingsController = self.accountSettingsController {
-            self.pushViewController(accountSettingsController, animated: false)
+            if self.viewControllers.contains(where: { $0 === accountSettingsController }) {
+                let _ = self.popToViewController(accountSettingsController, animated: false)
+            } else {
+                self.pushViewController(accountSettingsController, animated: false)
+            }
         }
         
         if edit {

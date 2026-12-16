@@ -59,7 +59,7 @@ public enum AyuGramSettingsBackup {
         "swiftgram.ayuGram.extra.v1": [
             "ghostQuickToggle", "disableAds", "assistantBubble", "disableLiquidGlass", "androidInterface",
             "disableGreetingSticker", "dimDeletedMessages", "repeatMessage", "profileV2", "chatListV2",
-            "legacyPlayer", "lyricsRomanization", "musicLinkCards", "musicIsland"
+            "legacyPlayer", "lyricsRomanization", "musicLinkCards", "musicIsland", "linkedPostMedia"
         ],
         "ayuGram.sending.v1": ["antiCaps", "capitalizeFirst", "tidySpaces", "keepInlineCaption"]
     ]

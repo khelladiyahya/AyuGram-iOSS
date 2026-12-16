@@ -37,6 +37,8 @@ swift_library(
     deps = [
         "//submodules/AccountContext",
         "//Swiftgram/SGSimpleSettings:SGSimpleSettings",
+        "//Swiftgram/SGStrings:SGStrings",
+        "//Swiftgram/AyuGramProfileExtras:AyuGramProfileExtras",
         "//submodules/ComponentFlow",
         "//submodules/Components/BundleIconComponent",
         "//submodules/Components/ComponentDisplayAdapters",

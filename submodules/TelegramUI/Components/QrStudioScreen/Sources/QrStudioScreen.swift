@@ -1,5 +1,7 @@
 import Foundation
 import SGSimpleSettings
+import SGStrings
+import AyuGramProfileExtras
 import UIKit
 import Display
 import SwiftSignalKit
@@ -169,6 +171,9 @@ final class QrStudioScreenComponent: Component {
         private var unicodeEmojiFiles: [String: TelegramMediaFile] = [:]
         private var giftsContext: ProfileGiftsContext?
         private var giftsDisposable: Disposable?
+        private var fakeGifts: [QrStudioGift] = []
+        private var fakeGiftIds: Set<Int64>?
+        private var fakeGiftsDisposable: Disposable?
 
         override init(frame: CGRect) {
             super.init(frame: frame)
@@ -272,13 +277,55 @@ final class QrStudioScreenComponent: Component {
             self.backdropsDisposable?.dispose()
             self.customEmojiDisposable?.dispose()
             self.giftsDisposable?.dispose()
+            self.fakeGiftsDisposable?.dispose()
             self.serverEmojiDisposable.dispose()
+        }
+
+        private func loadFakeGifts(component: QrStudioScreenComponent) {
+            guard self.fakeGiftsDisposable == nil, component.peer.id == component.context.account.peerId else {
+                return
+            }
+            self.fakeGiftsDisposable = AyuGramLocalFakeGifts.shared.signal(accountPeerId: component.context.account.peerId).startStrict(next: { [weak self] gifts in
+                guard let self else {
+                    return
+                }
+                let fakeGifts = gifts.compactMap { qrStudioGift($0, reference: nil) }
+                let ids = Set(fakeGifts.map { $0.id })
+                let previousIds = self.fakeGiftIds
+                self.fakeGiftIds = ids
+                self.fakeGifts = fakeGifts
+                if self.loadedGifts != nil {
+                    self.applyLoadedGifts()
+                } else {
+                    self.applyExtraGifts()
+                }
+                if let previousIds, let added = fakeGifts.last(where: { !previousIds.contains($0.id) }) {
+                    self.isLookModified = true
+                    self.look.selectGift(id: added.id)
+                }
+                self.requestUpdate(transition: .easeInOut(duration: 0.35))
+            })
+        }
+
+        private func isFakeGift(_ giftId: Int64) -> Bool {
+            guard self.fakeGiftIds?.contains(giftId) == true else {
+                return false
+            }
+            return !(self.loadedGifts ?? []).contains(where: { $0.id == giftId })
+        }
+
+        private func openFakeGifts() {
+            guard let controller = self.environment?.controller() as? QrStudioScreen, let fakeGiftsController = controller.openFakeGifts?() else {
+                return
+            }
+            controller.push(fakeGiftsController)
         }
 
         private func loadGifts(component: QrStudioScreenComponent) {
             guard self.giftsContext == nil, self.canEdit(component) else {
                 return
             }
+            self.loadFakeGifts(component: component)
             let giftsContext = ProfileGiftsContext(account: component.context.account, peerId: component.peer.id, filter: [.unique, .displayed, .hidden])
             self.giftsContext = giftsContext
             self.giftsDisposable = (giftsContext.state
@@ -305,10 +352,17 @@ final class QrStudioScreenComponent: Component {
 
         private func mergedGifts(_ loadedGifts: [QrStudioGift], isComplete: Bool) -> [QrStudioGift] {
             var gifts = loadedGifts
+            let accountPeerId = self.component?.context.account.peerId
             for extra in isComplete ? [] : [self.localGift, self.serverGift] {
                 if let extra, !gifts.contains(where: { $0.id == extra.id }) {
+                    if let accountPeerId, AyuGramLocalFakeGifts.shared.gifts(accountPeerId: accountPeerId).contains(where: { $0.id == extra.id }) || AyuGramLocalFakeGifts.shared.wasRemoved(id: extra.id, accountPeerId: accountPeerId) {
+                        continue
+                    }
                     gifts.append(extra)
                 }
+            }
+            for fake in self.fakeGifts where !gifts.contains(where: { $0.id == fake.id }) {
+                gifts.append(fake)
             }
             if let pinnedGiftId = self.pinnedGiftId, let index = gifts.firstIndex(where: { $0.id == pinnedGiftId }), index != 0 {
                 gifts.insert(gifts.remove(at: index), at: 0)
@@ -578,6 +632,9 @@ final class QrStudioScreenComponent: Component {
                 return
             }
             let context = component.context
+            if case let .gift(localGiftId) = self.currentSettings().serverLook(hasPremium: context.isPremium), self.isFakeGift(localGiftId) {
+                return
+            }
             let current = self.currentSettings()
             guard current.serverLook(hasPremium: context.isPremium) != serverLook else {
                 return
@@ -638,6 +695,12 @@ final class QrStudioScreenComponent: Component {
             let settings = self.currentSettings()
             let local = settings.serverLook(hasPremium: context.isPremium)
             guard local != self.syncedServerLook else {
+                return
+            }
+            if case let .gift(giftId) = local, self.isFakeGift(giftId) {
+                self.saveWorkItem?.perform()
+                self.saveWorkItem?.cancel()
+                self.saveWorkItem = nil
                 return
             }
             let update: TelegramShareThemeUpdate
@@ -1703,11 +1766,15 @@ final class QrStudioScreenComponent: Component {
                 giftsTab.browse = { [weak self] in
                     self?.openGiftShop()
                 }
+                giftsTab.fakeGifts = { [weak self] in
+                    self?.openFakeGifts()
+                }
                 self.giftsTab = giftsTab
                 self.sheetView.setContent(giftsTab, for: .gift)
                 self.sheetView.attachScrollView(giftsTab.scrollView)
             }
-            giftsTab.update(size: sheetSize, context: component.context, theme: self.sheetTheme(environment.theme), strings: environment.strings, gifts: self.look.gifts, isLoaded: self.areGiftsLoaded, selectedId: self.look.kind == .gift || shownTab == .gift ? self.look.giftId : nil, revealSelection: revealTab == .gift, scrollsToSelection: self.pinnedGiftId == nil || self.look.giftId != self.pinnedGiftId)
+            let fakeGiftsTitle: String? = component.peer.id == component.context.account.peerId ? i18n("Ayu.FakeGifts.Show", environment.strings.baseLanguageCode) : nil
+            giftsTab.update(size: sheetSize, context: component.context, theme: self.sheetTheme(environment.theme), strings: environment.strings, gifts: self.look.gifts, fakeGiftsTitle: fakeGiftsTitle, isLoaded: self.areGiftsLoaded, selectedId: self.look.kind == .gift || shownTab == .gift ? self.look.giftId : nil, revealSelection: revealTab == .gift, scrollsToSelection: self.pinnedGiftId == nil || self.look.giftId != self.pinnedGiftId)
         }
 
         private func presentPremiumEmojiToast() {
@@ -2302,7 +2369,7 @@ final class QrStudioScreenComponent: Component {
             }
             self.sheetView.frame = CGRect(origin: CGPoint(), size: availableSize)
             self.sheetView.isHidden = !self.canEdit(component)
-            self.sheetView.compactHeights[.gift] = self.areGiftsLoaded ? QrStudioGiftsTabView.compactHeight(count: self.look.gifts.count, width: availableSize.width, bottomInset: environment.safeInsets.bottom) : nil
+            self.sheetView.compactHeights[.gift] = self.areGiftsLoaded ? QrStudioGiftsTabView.compactHeight(count: self.look.gifts.count, width: availableSize.width, bottomInset: environment.safeInsets.bottom, hasFakeGiftsButton: component.peer.id == component.context.account.peerId) : nil
             self.sheetView.tabAccessibilityLabels = [
                 .color: environment.strings.QrStudio_Colors_Profile,
                 .emoji: environment.strings.EmojiInput_TabEmoji,
@@ -2544,6 +2611,8 @@ private func qrStudioRemoveFeeParts(_ strings: PresentationStrings) -> (prefix: 
 }
 
 public final class QrStudioScreen: ViewControllerComponentContainer, ChatQrCodeScreen {
+    public var openFakeGifts: (() -> ViewController?)?
+
     public init(context: AccountContext, peer: EnginePeer, threadId: Int64?, temporary: Bool) {
         super.init(
             context: context,

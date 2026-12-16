@@ -173,6 +173,14 @@ open class ItemListController: ViewController, KeyShortcutResponder, Presentable
         }
     }
     
+    public var keepMinimalScrollHeightWithTopInset: CGFloat? {
+        didSet {
+            if self.isNodeLoaded {
+                self.controllerNode.listNode.keepMinimalScrollHeightWithTopInset = self.keepMinimalScrollHeightWithTopInset
+            }
+        }
+    }
+    
     public var enableInteractiveDismiss = false {
         didSet {
             if self.isNodeLoaded {
@@ -628,6 +636,7 @@ open class ItemListController: ViewController, KeyShortcutResponder, Presentable
         displayNode.reorderCompleted = self.reorderCompleted
         displayNode.afterTransactionCompleted = self.afterTransactionCompleted
         displayNode.listNode.experimentalSnapScrollToItem = self.experimentalSnapScrollToItem
+        displayNode.listNode.keepMinimalScrollHeightWithTopInset = self.keepMinimalScrollHeightWithTopInset
         displayNode.listNode.didScrollWithOffset = self.didScrollWithOffset
         displayNode.requestLayout = { [weak self] transition in
             self?.requestLayout(transition: transition)

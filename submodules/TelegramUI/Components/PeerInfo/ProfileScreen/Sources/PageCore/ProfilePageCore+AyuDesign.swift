@@ -458,19 +458,32 @@ extension ProfilePageCore {
         for slot in AyuGramProfileLayoutItem.stickerSlots {
             if let source = info.stickers[slot] {
                 let geometry = info.stickerGeometry(slot, source: source, width: width)
-                let shift = self.ayuStickerShift(centerY: geometry.center.y)
+                let shift = self.ayuStickerShift(geometry)
                 bottom = geometry.extendingContentBottom(bottom - shift) + shift
             }
         }
         return bottom
     }
 
-    private func ayuStickerShift(centerY: CGFloat) -> CGFloat {
-        guard let info = self.ayuDesigner.info, !info.designing, let card = self.host?.pageCoreAyuDesignCards["info"] as? ProfileInfoCardView, let expansion = card.ayuExpansion else {
+    private func ayuStickerShift(_ geometry: AyuProfileStickerGeometry) -> CGFloat {
+        guard let info = self.ayuDesigner.info, !info.designing, let card = self.host?.pageCoreAyuDesignCards["info"] as? ProfileInfoCardView else {
             return 0.0
         }
-        let top = card.convert(CGPoint(x: 0.0, y: expansion.top), to: self.pageContentView).y
-        return centerY > top ? expansion.extra : 0.0
+        var shift: CGFloat = 0.0
+        if let expansion = card.ayuExpansion {
+            let top = card.convert(CGPoint(x: 0.0, y: expansion.top), to: self.pageContentView).y
+            if geometry.center.y > top {
+                shift += expansion.extra
+            }
+        }
+        let stickerTop = geometry.center.y - geometry.bounds.height / 2.0
+        for row in card.ayuViewerRows {
+            let top = card.convert(CGPoint(x: 0.0, y: row.top), to: self.pageContentView).y
+            if top <= stickerTop + shift + 0.5 {
+                shift += row.height
+            }
+        }
+        return shift
     }
 
     private func ayuScheduleDesignerFastPass() {
@@ -599,7 +612,7 @@ extension ProfilePageCore {
             if view.bounds != geometry.bounds {
                 view.bounds = geometry.bounds
             }
-            let center = CGPoint(x: geometry.center.x, y: geometry.center.y + self.ayuStickerShift(centerY: geometry.center.y))
+            let center = CGPoint(x: geometry.center.x, y: geometry.center.y + self.ayuStickerShift(geometry))
             if view.center != center {
                 view.center = center
             }

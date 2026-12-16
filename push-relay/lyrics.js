@@ -1,6 +1,8 @@
 const SPICY_BASE = 'https://api.spicylyrics.org';
 const HIT_TTL = 7 * 24 * 60 * 60;
 const MISS_TTL = 24 * 60 * 60;
+const FALLBACK_TTL = 6 * 60 * 60;
+const FALLBACK_SOURCES = new Set(['apple_music', 'aml', 'spotify', 'spt']);
 const SPOTIFY_ID = /^[0-9A-Za-z]{22}$/;
 
 function answer(status, body, maxAge) {
@@ -73,16 +75,21 @@ export function primaryArtist(value) {
   return result.trim();
 }
 
+export function isCommunityLyrics(body) {
+  const source = body && typeof body.source === 'string' ? body.source.toLowerCase() : '';
+  return !FALLBACK_SOURCES.has(source);
+}
+
 export function lyricsCacheKey(url) {
   const spotify = clean(url.searchParams.get('spotify'), 32);
   if (spotify) {
-    return 'https://relay.cache/lyrics/s/' + encodeURIComponent(spotify);
+    return 'https://relay.cache/lyrics/s2/' + encodeURIComponent(spotify);
   }
   const title = clean(url.searchParams.get('title'), 200).toLowerCase();
   const artist = clean(url.searchParams.get('artist'), 200).toLowerCase();
   const duration = Math.round(Number(url.searchParams.get('duration')) || 0);
   const tempo = url.searchParams.get('tempo') === '1' ? '/t' : '';
-  return 'https://relay.cache/lyrics/q2/' + encodeURIComponent(title) + '/' + encodeURIComponent(artist) + '/' + duration + tempo;
+  return 'https://relay.cache/lyrics/q3/' + encodeURIComponent(title) + '/' + encodeURIComponent(artist) + '/' + duration + tempo;
 }
 
 async function resolve(env, url) {
@@ -156,7 +163,7 @@ async function fetchLyrics(env, id, trackDuration) {
   if (trackDuration > 0) {
     body.Duration = trackDuration;
   }
-  return answer(200, body, HIT_TTL);
+  return answer(200, body, isCommunityLyrics(body.Body) ? HIT_TTL : FALLBACK_TTL);
 }
 
 export async function handleLyrics(request, env, url, ctx) {

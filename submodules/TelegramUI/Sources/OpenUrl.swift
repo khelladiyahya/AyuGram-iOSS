@@ -615,6 +615,12 @@ private func openCheckedExternalUrl(context: AccountContext, urlContext: OpenURL
                                         navigationController?.pushViewController(controller)
                                     })
                                 }
+                            } else {
+                                ayuGramOpenProfileById(context: context, id: idValue, push: { controller in
+                                    navigationController?.pushViewController(controller)
+                                }, present: { controller in
+                                    context.sharedContext.presentGlobalController(controller, nil)
+                                })
                             }
                         })
                         return

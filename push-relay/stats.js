@@ -531,6 +531,36 @@ export class Stats {
       }
       return Response.json({ ok: true, installs });
     }
+    if (request.method === 'GET' && url.pathname.startsWith('/check/')) {
+      const id = url.pathname.slice(7);
+      if (!/^[1-9][0-9]{0,19}$/.test(id)) {
+        return new Response('bad request\n', { status: 400 });
+      }
+      const hash = await accountHash(id);
+      const installs = [];
+      for (const [, value] of await storage.list({ prefix: 'i:' })) {
+        if ((value.accounts || []).includes(hash)) {
+          const { id: installId, accounts, ...rest } = value;
+          installs.push(rest);
+        }
+      }
+      installs.sort((a, b) => (b.seen || 0) - (a.seen || 0));
+      return Response.json({ id, installs, ban: (await storage.get('ban:' + hash)) || null, warning: (await storage.get('warn:' + hash)) || null });
+    }
+    if (request.method === 'GET' && url.pathname === '/check-name') {
+      const name = String(url.searchParams.get('name') || '').toLowerCase();
+      if (!/^[a-z0-9_]{4,32}$/.test(name)) {
+        return new Response('bad request\n', { status: 400 });
+      }
+      const pattern = new RegExp('@' + name + '(?![a-z0-9_])', 'i');
+      let found = null;
+      for (const [, value] of await storage.list({ prefix: 'r:' })) {
+        if (value && value.target && pattern.test(value.targetName || '') && (!found || value.time > found.time)) {
+          found = value;
+        }
+      }
+      return found ? Response.json({ id: found.target, name: found.targetName }) : new Response('not found\n', { status: 404 });
+    }
     if (request.method === 'GET' && url.pathname.startsWith('/copy/')) {
       const copy = await this.copy(url.pathname.slice(6));
       return copy ? Response.json(copy) : new Response('not found\n', { status: 404 });

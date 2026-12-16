@@ -123,12 +123,13 @@ extension ProfileSnapshot {
                 }
             }
         }
+        let isDesigning = self.isMyProfile && AyuGramProfileDesigner.shared.isActive(peerId: ayuGramRawPeerId(peer.id))
         var rows: [ProfileInfoRow] = []
         if settings.showProfileId {
             let idText = ayuProfileIdText(peer)
             rows.append(.ayuValue(key: "id", label: "ID", value: idText, copy: idText))
         }
-        if settings.showDC, let row = ayuProfileDcRow(data: data, context: context, strings: strings) {
+        if settings.showDC, !isDesigning, let row = ayuProfileDcRow(data: data, context: context, strings: strings) {
             rows.append(row)
         }
         if settings.showCreationDate, let timestamp = data.channelCreationTimestamp {
@@ -138,7 +139,7 @@ extension ProfileSnapshot {
         if settings.showRegDate, let text = ayuProfileRegDateText(data: data, context: context, strings: strings) {
             rows.append(.ayuValue(key: "regDate", label: i18n("Chat.RegDate", languageCode), value: text, copy: text))
         }
-        if isMutualContact {
+        if isMutualContact && !isDesigning {
             rows.append(.ayuValue(key: "mutual", label: "", value: i18n("MutualContact.Label", languageCode), copy: nil))
         }
         self.ayuExtraRows = rows

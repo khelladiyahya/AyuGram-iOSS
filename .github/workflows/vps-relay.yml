@@ -79,7 +79,7 @@ jobs:
             rm -f /tmp/relay.env /tmp/relay.tgz
             sudo sh /opt/ayugram-relay/vps/install.sh'
           if [ -n "$BOT_TOKEN" ]; then
-            RESULT="$(curl -sS "https://api.telegram.org/bot$BOT_TOKEN/setWebhook" --data-urlencode "url=https://relay.mapixdev.com/tg/hook" --data-urlencode "secret_token=$HOOK_SECRET" --data-urlencode 'allowed_updates=["message","callback_query"]')"
+            RESULT="$(curl -sS "https://api.telegram.org/bot$BOT_TOKEN/setWebhook" --data-urlencode "url=https://relay.mapixdev.com/tg/hook" --data-urlencode "secret_token=$HOOK_SECRET" --data-urlencode 'allowed_updates=["message","callback_query","inline_query"]')"
             python3 -c 'import json,sys; d=json.loads(sys.argv[1]); sys.exit(0 if d.get("ok") else "setWebhook failed: " + str(d.get("description")))' "$RESULT"
           fi
 

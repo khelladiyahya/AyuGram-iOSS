@@ -76,10 +76,10 @@ private func historyDayTitle(_ timestamp: Int32, locale: String) -> String {
     return formatter.string(from: Date(timeIntervalSince1970: TimeInterval(timestamp)))
 }
 
-public func ayuGramHistoryController(context: AccountContext, messageId: MessageId? = nil, deletedIn: EnginePeer.Id? = nil, chat: EnginePeer.Id? = nil) -> ViewController {
+public func ayuGramHistoryController(context: AccountContext, messageId: MessageId? = nil, deletedIn: EnginePeer.Id? = nil, chat: EnginePeer.Id? = nil, initialFilter: Int = 0) -> ViewController {
     let records = Promise<[AyuGramHistoryEntry]>()
     let policy = Promise<(AyuGramHistoryPolicy, [EnginePeer])>()
-    let filter = ValuePromise<Int>(0, ignoreRepeated: true)
+    let filter = ValuePromise<Int>(initialFilter, ignoreRepeated: true)
     let isMain = messageId == nil && deletedIn == nil && chat == nil
     if let messageId {
         records.set(context.engine.ayuGramMessageVersions(messageId: messageId))

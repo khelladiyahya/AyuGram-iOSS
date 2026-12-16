@@ -930,6 +930,7 @@ async function testAbuseLimits() {
 await testModerationSignature();
 await testLinks();
 await testRepoBlock();
+await testCheck();
 async function testModerationSignature() {
   const data = new Map();
   const storage = {
@@ -2083,6 +2084,62 @@ async function testLinks() {
   console.log('push relay: link checks flag known exploit domains by hash prefix, the owner manages the list');
 }
 
+async function testCheck() {
+  const data = new Map();
+  const storage = {
+    async get(k) { if (Array.isArray(k)) { return new Map(k.map((key) => [key, data.get(key)])); } return data.get(k); },
+    async put(k, v) { if (typeof k === 'object') { for (const [key, value] of Object.entries(k)) data.set(key, value); } else { data.set(k, v); } },
+    async delete(keys) { for (const k of [].concat(keys)) data.delete(k); },
+    async list({ prefix }) { return new Map([...data].filter(([k]) => k.startsWith(prefix)).sort()); },
+  };
+  const object = new Stats({ storage });
+  const STATS = { idFromName(name) { return name; }, get() { return { fetch: (url, init) => object.fetch(new Request(url, init)) }; } };
+  const owner = 1272887902;
+  const env = { STATS, REPORT_BOT_TOKEN: '1:a', REPORT_CHAT_ID: String(owner), REPORT_WEBHOOK_SECRET: 'h', REPORT_BOT_USERNAME: 'ayupdates_bot' };
+  const now = Date.now();
+  await object.fetch(new Request('https://stats.ayugram.invalid/ping', { method: 'POST', body: JSON.stringify({ id: 'install-check-1', build: 228401, variant: 'custom', source: 'sideload', status: 'official', country: 'UA', device: 'iPhone17,1', os: '26.1', accounts: [await accountHash('777')], seen: now }) }));
+  data.set('r:000000000000001:install-x:abcdefabcdef', { rid: 'abcdefabcdef', id: 'install-x', target: '888', targetName: 'Scam Guy @scammer_guy', time: now });
+  const real = globalThis.fetch;
+  let sent = [];
+  globalThis.fetch = async (url, init) => { sent.push(init && init.body ? JSON.parse(init.body) : null); return new Response('{"ok":true}'); };
+  const hook = async (message) => {
+    sent = [];
+    await worker.fetch(new Request('https://relay.example/tg/hook', { method: 'POST', headers: { 'x-telegram-bot-api-secret-token': 'h' }, body: JSON.stringify({ message: { message_id: 5, ...message } }) }), env);
+    return sent.filter((body) => body && typeof body.text === 'string');
+  };
+  const dm = (text, extra = {}) => hook({ from: { id: owner, first_name: 'Mapix' }, chat: { id: owner, type: 'private' }, text, ...extra });
+  try {
+    let out = await dm('/check 777');
+    assert.equal(out.length, 1);
+    assert.ok(out[0].text.includes('✅ установлен (1 устр.)') && out[0].text.includes('сборка 228401'), 'A user with AyuGram is found by ID with install details');
+    out = await dm('/check 999');
+    assert.ok(out[0].text.includes('AyuGram: ❌ не найден'), 'A user without AyuGram is reported as not found');
+    out = await dm('/check');
+    assert.ok(out[0].text.includes('ID ' + owner) && out[0].text.includes('❌'), 'Plain /check checks the sender');
+    out = await dm('привет', { forward_origin: { type: 'user', sender_user: { id: 777, first_name: 'Vasya', username: 'vasya' }, date: 1 } });
+    assert.ok(out[0].text.includes('Vasya @vasya') && out[0].text.includes('✅'), 'A forwarded message is checked by its author');
+    out = await dm('привет', { forward_origin: { type: 'hidden_user', sender_user_name: 'Hidden', date: 1 } });
+    assert.ok(out[0].text.includes('скрыл аккаунт'), 'A hidden forward explains why it cannot be checked');
+    out = await dm('/check @scammer_guy');
+    assert.ok(out[0].text.includes('ID 888'), 'A username from a past report resolves to its ID');
+    out = await dm('/check @nobody_here');
+    assert.ok(out[0].text.includes('ID не нашёл'), 'An unknown username explains what to do instead');
+    out = await hook({ from: { id: owner }, chat: { id: -100123, type: 'supergroup' }, text: '/check@ayupdates_bot', reply_to_message: { message_id: 4, from: { id: 777, first_name: 'Vasya' }, chat: { id: -100123 }, text: 'hi' } });
+    assert.equal(out.length, 2);
+    assert.equal(out[0].chat_id, -100123);
+    assert.ok(out[0].text.startsWith('✅ Vasya: AyuGram установлен') && !out[0].text.includes('сборка'), 'A group only gets the short answer');
+    assert.equal(String(out[1].chat_id), String(owner));
+    assert.ok(out[1].text.includes('сборка 228401'), 'The details go to the owner privately');
+    out = await hook({ from: { id: owner }, chat: { id: -100123, type: 'supergroup' }, text: '/check@other_bot', reply_to_message: { message_id: 4, from: { id: 777 }, chat: { id: -100123 }, text: 'hi' } });
+    assert.equal(out.length, 0, 'A command for another bot is ignored');
+    out = await hook({ from: { id: 555 }, chat: { id: 555, type: 'private' }, text: '/check 777' });
+    assert.equal(out.length, 0, 'Only the owner can check');
+  } finally {
+    globalThis.fetch = real;
+  }
+  console.log('push relay: /check shows whether a person has AyuGram by ID, reply, forward or a reported username');
+}
+
 async function testRepoBlock() {
   const data = new Map();
   const storage = {
@@ -2128,10 +2185,13 @@ async function testRepoBlock() {
   assert.equal(pickSearchResult([{ id: '4cOdK2wGLETKBW3PvgPWqT', tier: 'version', duration: 213.5 }], 213.0), null);
   assert.equal(pickSearchResult([{ id: '4cOdK2wGLETKBW3PvgPWqT', tier: 'exact', duration: 300.0 }], 213.0), null);
   assert.equal(pickSearchResult([{ id: '4cOdK2wGLETKBW3PvgPWqT', tier: 'likely', duration: 213.2 }], 213.0), '4cOdK2wGLETKBW3PvgPWqT');
-  assert.equal(lyricsCacheKey(new URL('https://x/lyrics?spotify=4cOdK2wGLETKBW3PvgPWqT')), 'https://relay.cache/lyrics/s/4cOdK2wGLETKBW3PvgPWqT');
+  assert.equal(lyricsCacheKey(new URL('https://x/lyrics?spotify=4cOdK2wGLETKBW3PvgPWqT')), 'https://relay.cache/lyrics/s2/4cOdK2wGLETKBW3PvgPWqT');
   assert.equal(pickSearchResult([{ id: '4cOdK2wGLETKBW3PvgPWqT', tier: 'exact', duration: 200.0 }], 165.0, true), '4cOdK2wGLETKBW3PvgPWqT');
   assert.equal(pickSearchResult([{ id: '4cOdK2wGLETKBW3PvgPWqT', tier: 'exact', duration: 400.0 }], 165.0, true), null);
-  const { pickSearchMatch, primaryArtist } = await import('./lyrics.js');
+  const { pickSearchMatch, primaryArtist, isCommunityLyrics } = await import('./lyrics.js');
+  assert.equal(isCommunityLyrics({ source: 'apple_music' }), false);
+  assert.equal(isCommunityLyrics({ source: 'spotify' }), false);
+  assert.equal(isCommunityLyrics({ source: 'spicy_lyrics' }), true);
   assert.deepEqual(pickSearchMatch([{ id: '4cOdK2wGLETKBW3PvgPWqT', tier: 'exact', duration: 200.0 }], 165.0, true), { id: '4cOdK2wGLETKBW3PvgPWqT', duration: 200.0 });
   assert.equal(primaryArtist('MORGENSHTERN, Kizaru & Big Baby Tape'), 'MORGENSHTERN');
   assert.notEqual(lyricsCacheKey(new URL('https://x/lyrics?title=a&duration=100&tempo=1')), lyricsCacheKey(new URL('https://x/lyrics?title=a&duration=100')));
@@ -2151,6 +2211,7 @@ async function testRepoBlock() {
   try {
     const found = await worker.fetch(new Request('https://x/lyrics?title=Never%20Gonna&artist=Rick&duration=213'), { SPICY_LYRICS_SECRET_KEY: 'k' }, { waitUntil() {} });
     assert.equal(found.status, 200);
+    assert.equal(found.headers.get('cache-control'), 'public, max-age=21600');
     assert.equal((await found.json()).Body.source, 'spotify');
   } finally {
     globalThis.fetch = realFetch;
@@ -2162,3 +2223,67 @@ assert.equal(isSilentPush({ loc_key: 'MESSAGE_TEXT', silent: 1, custom: { msg_id
 assert.equal(isSilentPush({ loc_key: 'MESSAGE_TEXT', custom: { msg_id: '1' } }), false);
 assert.equal(isSilentPush(null), false);
 console.log('silent push ok');
+
+await testLookup();
+async function testLookup() {
+  const env = { REPORT_BOT_TOKEN: '123:abc', REPORT_CHAT_ID: '1272887902', REPORT_WEBHOOK_SECRET: 'hook-secret', REPORT_BOT_USERNAME: 'relay_test_bot' };
+  const calls = [];
+  const known = { '42': { id: 42, type: 'private', first_name: 'Ann', last_name: 'Lee', username: 'annlee' } };
+  let refuseMention = false;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    const method = String(url).split('/').pop();
+    const body = JSON.parse(init.body);
+    calls.push({ method, body });
+    if (method === 'getChat') {
+      const chat = known[String(body.chat_id)];
+      return chat ? Response.json({ ok: true, result: chat }) : Response.json({ ok: false, description: 'Bad Request: chat not found' }, { status: 400 });
+    }
+    if (method === 'answerInlineQuery' && refuseMention && body.results[0] && body.results[0].input_message_content.entities) {
+      return Response.json({ ok: false }, { status: 400 });
+    }
+    return Response.json({ ok: true, result: true });
+  };
+  const inline = (query, from = 1272887902) => worker.fetch(new Request('https://relay.example/tg/hook', { method: 'POST', headers: { 'x-telegram-bot-api-secret-token': 'hook-secret' }, body: JSON.stringify({ inline_query: { id: 'iq', from: { id: from }, query } }) }), env);
+  const last = () => calls.filter((call) => call.method === 'answerInlineQuery').pop().body;
+  try {
+    await inline('42');
+    const found = last();
+    assert.equal(found.results.length, 1);
+    assert.equal(found.is_personal, true);
+    assert.equal(found.cache_time, 0);
+    const entity = found.results[0].input_message_content.entities[0];
+    assert.equal(entity.type, 'text_mention');
+    assert.equal(entity.user.id, 42);
+    assert.equal(entity.length, 'Ann Lee'.length);
+    assert.ok(found.results[0].description.includes('@annlee'));
+    await inline('ID42');
+    assert.equal(last().results.length, 1, 'An ID prefix is accepted');
+    await inline('99');
+    assert.equal(last().results.length, 0, 'An unknown user gets no result');
+    await inline('hello');
+    assert.equal(last().results.length, 0, 'Text that is not an ID gets no result');
+    calls.length = 0;
+    await inline('42', 555);
+    assert.equal(last().results.length, 0, 'Lookups are for the owner unless opened to everyone');
+    assert.ok(!calls.some((call) => call.method === 'getChat'), 'A refused lookup asks Telegram nothing');
+    await worker.fetch(new Request('https://relay.example/tg/hook', { method: 'POST', headers: { 'x-telegram-bot-api-secret-token': 'hook-secret' }, body: JSON.stringify({ inline_query: { id: 'iq', from: { id: 555 }, query: '42' } }) }), { ...env, LOOKUP_PUBLIC: '1' });
+    assert.equal(last().results.length, 1, 'LOOKUP_PUBLIC opens lookups to everyone');
+    refuseMention = true;
+    await inline('42');
+    const plain = last();
+    assert.equal(plain.results.length, 1, 'A refused mention still answers with the name');
+    assert.equal(plain.results[0].input_message_content.entities, undefined);
+    refuseMention = false;
+    calls.length = 0;
+    await inline('42', 1272887902);
+    const forged = await worker.fetch(new Request('https://relay.example/tg/hook', { method: 'POST', headers: { 'x-telegram-bot-api-secret-token': 'wrong' }, body: JSON.stringify({ inline_query: { id: 'iq', from: { id: 1272887902 }, query: '42' } }) }), env);
+    assert.equal(forged.status, 403, 'The webhook secret is still required');
+    const name = await worker.fetch(new Request('https://relay.example/lookup/bot'), env);
+    assert.equal(name.status, 200);
+    assert.deepEqual(await name.json(), { username: 'relay_test_bot' });
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+}
+console.log('lookup by id ok');

@@ -2,6 +2,7 @@
 import SGIAP
 import SGPayWall
 import SGProUI
+import SGSettingsUI
 import SGSimpleSettings
 //
 import Foundation
@@ -3447,7 +3448,11 @@ public final class SharedAccountContextImpl: SharedAccountContext {
     }
     
     public func makeChatQrCodeScreen(context: AccountContext, peer: EnginePeer, threadId: Int64?, temporary: Bool) -> ViewController {
-        return QrStudioScreen(context: context, peer: peer, threadId: threadId, temporary: temporary)
+        let controller = QrStudioScreen(context: context, peer: peer, threadId: threadId, temporary: temporary)
+        controller.openFakeGifts = {
+            return ayuGramFakeGiftsController(context: context)
+        }
+        return controller
     }
     
     public func makePrivacyAndSecurityController(context: AccountContext) -> ViewController {

@@ -269,6 +269,19 @@ final class ProfileInfoCardView: UIView {
         return self.rowViews[id]
     }
 
+    static let ayuViewerRowIds: Set<String> = ["ayu.dc", "ayu.mutual"]
+
+    var ayuViewerRows: [(top: CGFloat, height: CGFloat)] {
+        var result: [(top: CGFloat, height: CGFloat)] = []
+        for row in self.rows where ProfileInfoCardView.ayuViewerRowIds.contains(row.id) {
+            guard let view = self.rowViews[row.id], view.frame.height > 0.5 else {
+                continue
+            }
+            result.append((view.frame.minY, view.frame.height))
+        }
+        return result.sorted(by: { $0.top < $1.top })
+    }
+
     var ayuExpansion: (top: CGFloat, extra: CGFloat)? {
         var top: CGFloat?
         var extra: CGFloat = 0.0

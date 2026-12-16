@@ -45,6 +45,7 @@ final class AyuSettingsSearchCoordinator {
     static func attach(to controller: ItemListController, context: AccountContext, query: ValuePromise<String>) {
         let coordinator = AyuSettingsSearchCoordinator(controller: controller, context: context, query: query)
         controller.navigationBar?.setContentNode(coordinator.placeholderNode, animated: false)
+        controller.keepMinimalScrollHeightWithTopInset = navigationBarSearchContentHeight
         controller.contentOffsetChanged = { offset, _ in
             coordinator.contentOffsetChanged(offset)
         }

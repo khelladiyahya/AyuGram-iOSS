@@ -509,15 +509,20 @@ enum AyuSpicyLyricsParser {
         return AyuLyricsCredit(name: name, url: dict["url"] as? String)
     }
 
+    static func isCommunity(_ body: [String: Any]) -> Bool {
+        let source = (body["source"] as? String ?? "").lowercased()
+        return !["apple_music", "aml", "spotify", "spt"].contains(source)
+    }
+
     static func attribution(_ body: [String: Any]) -> AyuLyricsAttribution {
-        let source = body["source"] as? String ?? ""
+        let source = (body["source"] as? String ?? "").lowercased()
         switch source {
-        case "apple_music":
+        case "apple_music", "aml":
             return AyuLyricsAttribution(provider: "Apple Music \u{00B7} Spicy Lyrics", uploader: nil, maker: nil)
-        case "spotify":
+        case "spotify", "spt":
             return AyuLyricsAttribution(provider: "Spotify \u{00B7} Spicy Lyrics", uploader: nil, maker: nil)
         default:
-            let upload = body["UploadAttribution"] as? [String: Any]
+            let upload = (body["UploadAttribution"] as? [String: Any]) ?? (body["TTMLUploadMetadata"] as? [String: Any])
             return AyuLyricsAttribution(provider: "Spicy Lyrics", uploader: self.credit(upload?["Uploader"]), maker: self.credit(upload?["Maker"]))
         }
     }

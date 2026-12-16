@@ -74,13 +74,13 @@ private enum AyuScreenToggle: Equatable {
     case offlineAfterSending, readOnSend, quickToggle
     case ignoreProtection, screenshots, ignoreIOSRestrictions, sensitiveContent, nsfwFilter, loudWarning
     case history, premium
-    case scheduleInGhost, disableAds, disableLinkWarning, disableGreeting, dimDeleted, repeatMessage, confirmStickers, confirmGifs, confirmRead
+    case scheduleInGhost, disableAds, disableLinkWarning, disableGreeting, dimDeleted, repeatMessage, confirmStickers, confirmGifs, confirmRead, linkedPostMedia
     case anonymousStats, assistantBubble, disableLiquidGlass, androidInterface, chatCopilot, styleLearning, aiChatCommand, aiSignature
     case checkLinks, scriptGuard, sessionGuard, cap60, aiServerHelp, legacyLayout, profileV2, chatListV2, legacyPlayer, lyricsRomanization, appleMusic, musicLinkCards, musicIsland, thermalAdaptive, backgroundPause, heatGuard, powerAll, lowPowerAsHeat
 }
 
 private enum AyuScreenLink: Equatable {
-    case history, appearance, effects, update, checkUpdates, channel, developer, importChat, silentSending, sessionLog, buildInfo, reportScam, searchEngine, assistant, aiProvider, aiKey, aiModel, donate, aiLanguage, aiPersona, aiStyle, aiChatPrefix, aiTypingSpeed, larpStars, larpTon, plugins, supporter, video, profileExtras, deepLinks, hiddenChats, exportSettings, importSettings, ghostExceptions, sendingSettings, swiftgram, swiftgramPro, panels, readAllMessages, chatListLook, fakeLocation, floatingWindow
+    case history, appearance, effects, update, checkUpdates, channel, developer, importChat, silentSending, sessionLog, buildInfo, reportScam, searchEngine, assistant, aiProvider, aiKey, aiModel, donate, aiLanguage, aiPersona, aiStyle, aiChatPrefix, aiTypingSpeed, larpStars, larpTon, plugins, supporter, video, profileExtras, deepLinks, hiddenChats, exportSettings, importSettings, ghostExceptions, sendingSettings, swiftgram, swiftgramPro, panels, readAllMessages, chatListLook, fakeLocation, floatingWindow, openById
     case page(AyuScreenPage)
     case profileDesigner
     case spotify
@@ -110,16 +110,22 @@ private enum AyuScreenPreview: Equatable {
 }
 
 private final class AyuScreenArguments {
+    let context: AccountContext
     let toggle: (AyuScreenToggle, Bool) -> Void
     let open: (AyuScreenLink) -> Void
     let rule: (AyuGramPowerRule, Bool) -> Void
     let configureRule: (AyuGramPowerRule) -> Void
+    let openEditedHistory: () -> Void
+    let presentInGlobalOverlay: (ViewController) -> Void
 
-    init(toggle: @escaping (AyuScreenToggle, Bool) -> Void, open: @escaping (AyuScreenLink) -> Void, rule: @escaping (AyuGramPowerRule, Bool) -> Void, configureRule: @escaping (AyuGramPowerRule) -> Void) {
+    init(context: AccountContext, toggle: @escaping (AyuScreenToggle, Bool) -> Void, open: @escaping (AyuScreenLink) -> Void, rule: @escaping (AyuGramPowerRule, Bool) -> Void, configureRule: @escaping (AyuGramPowerRule) -> Void, openEditedHistory: @escaping () -> Void, presentInGlobalOverlay: @escaping (ViewController) -> Void) {
+        self.context = context
         self.toggle = toggle
         self.open = open
         self.rule = rule
         self.configureRule = configureRule
+        self.openEditedHistory = openEditedHistory
+        self.presentInGlobalOverlay = presentInGlobalOverlay
     }
 }
 
@@ -221,7 +227,11 @@ private enum AyuScreenEntry: ItemListNodeEntry {
         case let .preview(_, _, kind):
             switch kind {
             case let .deletedEdited(dimmed):
-                return AyuGramDeletedEditedPreviewItem(data: presentationData, dimmed: dimmed, sectionId: self.section)
+                return AyuGramDeletedEditedPreviewItem(context: arguments.context, data: presentationData, dimmed: dimmed, sectionId: self.section, openHistory: {
+                    arguments.openEditedHistory()
+                }, presentInGlobalOverlay: { controller in
+                    arguments.presentInGlobalOverlay(controller)
+                })
             }
         }
     }
@@ -307,6 +317,7 @@ private func ayuScreenAllEntries(data: PresentationData, privacy: AyuGramPrivacy
     let silentLabels = ["Ayu.SilentNever", "Ayu.SilentInGhost", "Ayu.SilentAlways"]
     entries.append(.link(id: 350, section: .behavior, link: .silentSending, symbol: "bell.slash.fill", tint: .gray, title: s("Ayu.SilentSending"), label: s(silentLabels[Int(max(0, min(2, extra.silentSending)))])))
     entries.append(.link(id: 355, section: .behavior, link: .fakeLocation, symbol: "location.fill", tint: .green, title: s("Ayu.FakeLocation.Title"), label: AyuGramFakeLocation.activePoint != nil ? s("Ayu.FakeLocation.On") : ""))
+    entries.append(.link(id: 356, section: .behavior, link: .openById, symbol: "person.text.rectangle.fill", tint: .blue, title: s("Ayu.OpenById.Title"), label: ""))
     entries.append(.toggle(id: 360, section: .behavior, key: .scheduleInGhost, symbol: "clock.badge.checkmark.fill", tint: .teal, title: s("Ayu.ScheduleInGhost"), subtitle: s("Ayu.ScheduleInGhostInfo"), value: extra.scheduleInGhost, enabled: true))
 
     entries.append(.header(id: 400, section: .content, text: s("Ayu.ContentSection")))
@@ -326,6 +337,7 @@ private func ayuScreenAllEntries(data: PresentationData, privacy: AyuGramPrivacy
     entries.append(.toggle(id: 436, section: .chats, key: .repeatMessage, symbol: "arrow.2.squarepath", tint: .indigo, title: s("Ayu.RepeatMessage"), subtitle: nil, value: extra.repeatMessage, enabled: true))
     entries.append(.toggle(id: 437, section: .chats, key: .confirmStickers, symbol: "face.smiling.inverse", tint: .pink, title: s("Ayu.ConfirmStickers"), subtitle: nil, value: extra.confirmStickers, enabled: true))
     entries.append(.toggle(id: 438, section: .chats, key: .confirmGifs, symbol: "play.rectangle.fill", tint: .purple, title: s("Ayu.ConfirmGifs"), subtitle: nil, value: extra.confirmGifs, enabled: true))
+    entries.append(.toggle(id: 4384, section: .chats, key: .linkedPostMedia, symbol: "photo.on.rectangle", tint: .blue, title: s("Ayu.LinkedPostMedia"), subtitle: s("Ayu.LinkedPostMediaInfo"), value: extra.linkedPostMedia, enabled: true))
     entries.append(.link(id: 4385, section: .chats, link: .floatingWindow, symbol: "pip.fill", tint: .blue, title: s("Ayu.Floating.Title"), label: s(AyuGramFloatingCorner.current.titleKey)))
     entries.append(.footer(id: 439, section: .chats, text: s("Ayu.LocalOnly")))
 
@@ -490,6 +502,7 @@ private func ayuScreenApplyToggle(context: AccountContext, key: AyuScreenToggle,
     case .repeatMessage: settings.updateExtra { $0.repeatMessage = value }
     case .confirmStickers: settings.updateExtra { $0.confirmStickers = value }
     case .confirmGifs: settings.updateExtra { $0.confirmGifs = value }
+    case .linkedPostMedia: settings.updateExtra { $0.linkedPostMedia = value }
     case .confirmRead: settings.updateExtra { $0.confirmReadReceipt = value }
     case .anonymousStats: settings.updateExtra { $0.anonymousStats = value }
     case .checkLinks: AyuGramLinkSafety.checkLinks = value
@@ -845,6 +858,8 @@ private func ayuScreenOpenLink(context: AccountContext, link: AyuScreenLink, pus
         push(ayuGramChatListLookController(context: context))
     case .fakeLocation:
         push(ayuGramFakeLocationController(context: context))
+    case .openById:
+        ayuGramOpenByIdPrompt(context: context, push: push, present: present)
     case .floatingWindow:
         push(ayuGramFloatingSettingsController(context: context))
     case .exportSettings:
@@ -987,6 +1002,7 @@ public func ayuGramSettingsScreen(context: AccountContext) -> ViewController {
 private func ayuGramSettingsScreen(context: AccountContext, page: AyuScreenPage) -> ViewController {
     var pushController: ((ViewController) -> Void)?
     var presentController: ((ViewController) -> Void)?
+    var presentInGlobalOverlayImpl: ((ViewController) -> Void)?
     let searchQuery = ValuePromise<String>("", ignoreRepeated: true)
     let changes = Signal<Int, NoError> { subscriber in
         subscriber.putNext(0)
@@ -1013,7 +1029,7 @@ private func ayuGramSettingsScreen(context: AccountContext, page: AyuScreenPage)
             NotificationCenter.default.removeObserver(floatingObserver)
         }
     }
-    let arguments = AyuScreenArguments(toggle: { key, value in
+    let arguments = AyuScreenArguments(context: context, toggle: { key, value in
         ayuScreenApplyToggle(context: context, key: key, value: value, present: { presentController?($0) })
     }, open: { link in
         ayuScreenOpenLink(context: context, link: link, push: { pushController?($0) }, present: { presentController?($0) })
@@ -1024,6 +1040,10 @@ private func ayuGramSettingsScreen(context: AccountContext, page: AyuScreenPage)
         NotificationCenter.default.post(name: AyuGramSettings.didChange, object: nil)
     }, configureRule: { rule in
         ayuPresentPowerRuleSheet(context: context, rule: rule, present: { presentController?($0) })
+    }, openEditedHistory: {
+        pushController?(ayuGramHistoryController(context: context, initialFilter: 2))
+    }, presentInGlobalOverlay: { controller in
+        presentInGlobalOverlayImpl?(controller)
     })
     let hasAppearance = ayuGramHasAppearanceEntry
     let _ = (contentSettingsConfiguration(network: context.account.network)
@@ -1053,6 +1073,9 @@ private func ayuGramSettingsScreen(context: AccountContext, page: AyuScreenPage)
     }
     presentController = { [weak controller] next in
         controller?.present(next, in: .window(.root))
+    }
+    presentInGlobalOverlayImpl = { [weak controller] next in
+        controller?.presentInGlobalOverlay(next)
     }
     return controller
 }
@@ -1107,6 +1130,7 @@ private let ayuDeepTargets: [(String, AyuDeepTarget, String, Bool)] = [
     ("panels", .link(.panels), "Ayu.Panels.Title", false),
     ("readall", .link(.readAllMessages), "Ayu.ReadAll.Title", false),
     ("fakelocation", .link(.fakeLocation), "Ayu.FakeLocation.Title", false),
+    ("openbyid", .link(.openById), "Ayu.OpenById.Title", false),
     ("importsettings", .link(.importSettings), "Ayu.Settings.Import", false),
     ("checkupdates", .link(.checkUpdates), "Ayu.CheckUpdates", false),
     ("donate", .link(.donate), "Ayu.Donate", false),
@@ -1153,6 +1177,7 @@ private let ayuDeepToggles: [(String, AyuScreenToggle, String, Bool)] = [
     ("repeatmessage", .repeatMessage, "Ayu.RepeatMessage", false),
     ("confirmstickers", .confirmStickers, "Ayu.ConfirmStickers", false),
     ("confirmgifs", .confirmGifs, "Ayu.ConfirmGifs", false),
+    ("linkedpostmedia", .linkedPostMedia, "Ayu.LinkedPostMedia", false),
     ("assistantbubble", .assistantBubble, "Ayu.AIBubble", false),
     ("copilot", .chatCopilot, "Ayu.CopilotToggle", false),
     ("stylelearning", .styleLearning, "Ayu.AIStyleLearn", false),
@@ -1265,7 +1290,12 @@ public func ayuGramHandleDeepLink(context: AccountContext, url: URL, navigationC
     case .main:
         push(ayuGramSettingsScreen(context: context))
     case let .link(link):
-        ayuScreenOpenLink(context: context, link: link, push: push, present: present)
+        let rawId = parts.count >= 2 ? parts[1] : (URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "id" })?.value ?? "")
+        if link == .openById, let id = AyuGramOpenById.parse(rawId) {
+            ayuGramOpenProfileById(context: context, id: id, push: push, present: present)
+        } else {
+            ayuScreenOpenLink(context: context, link: link, push: push, present: present)
+        }
     case .geminiKey:
         ayuOpenKeyEditor(context: context, gemini: true, present: present)
     case .effects:
@@ -1412,6 +1442,7 @@ private let ayuSearchToggleKeywords: [String: [String]] = [
     "repeatMessage": ["повторить", "повтор сообщения", "+1", "repeat"],
     "confirmStickers": ["подтверждение стикеров", "случайно отправил стикер", "stickers confirm"],
     "confirmGifs": ["гифки", "гиф", "gif", "gifs confirm"],
+    "linkedPostMedia": ["медиа постов", "превью поста", "видео в ссылке", "фото в ссылке", "post media", "link media"],
     "assistantBubble": ["ии пузырь", "кнопка ии", "ai bubble", "assistant"],
     "chatCopilot": ["копилот", "подсказки ответов", "copilot", "suggestions"],
     "styleLearning": ["стиль письма", "обучение стилю", "writing style", "style learning"],
@@ -1481,6 +1512,7 @@ private let ayuSearchLinkKeywords: [String: [String]] = [
     "readAllMessages": ["прочитать все", "отметить прочитанным", "read all", "mark all read"],
     "chatListLook": ["список чатов", "градиент", "фон списка", "chat list", "gradient"],
     "fakeLocation": ["геопозиция", "геолокация", "локация", "местоположение", "gps", "карта", "фейк гео", "location", "fake gps", "spoof"],
+    "openById": ["профиль по id", "открыть по id", "айди", "найти по айди", "id", "user id", "profile by id", "open by id"],
     "floatingWindow": ["плавающее окно", "картинка в картинке", "пип", "pip", "floating", "bubble"],
     "profileDesigner": ["дизайнер профиля", "раскладка", "designer", "layout"],
     "spotify": ["спотифай", "музыка", "сейчас играет", "spotify", "music", "now playing"],

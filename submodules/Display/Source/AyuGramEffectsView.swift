@@ -966,7 +966,7 @@ public final class AyuGramEffectsView: UIView {
             }
             let bounds = view.bounds
             let point = view.convert(CGPoint(x: bounds.midX, y: bounds.minY + min(4.0, bounds.height * 0.25)), to: window)
-            if let hit = window.hitTest(point, with: nil), hit !== self {
+            if let hit = self.coveringView(in: window, at: point, target: view) {
                 if !(hit === view || hit.isDescendant(of: view) || view.isDescendant(of: hit)) {
                     continue
                 }
@@ -987,6 +987,52 @@ public final class AyuGramEffectsView: UIView {
         }
         self.trackMisses = misses
         self.tracked = result
+    }
+
+    private func coveringView(in view: UIView, at point: CGPoint, target: UIView) -> UIView? {
+        if view === self || view.isHidden || view.alpha < 0.01 || !view.isUserInteractionEnabled || !view.bounds.contains(point) {
+            return nil
+        }
+        if view === target {
+            return view
+        }
+        for subview in view.subviews.reversed() {
+            if let hit = self.coveringView(in: subview, at: subview.convert(point, from: view), target: target) {
+                return hit
+            }
+        }
+        if view is UIWindow {
+            return nil
+        }
+        if target.isDescendant(of: view) || AyuGramEffectsView.drawsContent(view, at: point) {
+            return view
+        }
+        return nil
+    }
+
+    private static func drawsContent(_ view: UIView, at point: CGPoint) -> Bool {
+        if view is UIVisualEffectView {
+            return true
+        }
+        let layer = view.layer
+        if layer.contents != nil {
+            return true
+        }
+        if let color = layer.backgroundColor, color.alpha > 0.02 {
+            return true
+        }
+        guard let sublayers = layer.sublayers else {
+            return false
+        }
+        for sublayer in sublayers where !(sublayer.delegate is UIView) && !sublayer.isHidden && sublayer.opacity > 0.01 && sublayer.frame.contains(point) {
+            if sublayer.contents != nil {
+                return true
+            }
+            if let color = sublayer.backgroundColor, color.alpha > 0.02 {
+                return true
+            }
+        }
+        return false
     }
 
     private func currentSurfaces(size: CGSize) -> [AyuGramSurface] {

@@ -1,5 +1,5 @@
 import { paymentHealth, paymentHealthText } from './badges.js';
-import { profileAdmin, profileVerify } from './profile.js';
+import { botUsername, profileAdmin, profileVerify } from './profile.js';
 import { marketCallback, marketPendingText } from './market.js';
 import { BUILTIN_DANGEROUS_HOSTS, normalizeHost, resetLinkCache } from './links.js';
 import { BAN_REASONS, COPY_REASONS, OFFICIAL_REPO, copyMenu, copyMessage, reasonLabel, reasonNote, reportMessage, statsStub } from './stats.js';
@@ -491,6 +491,129 @@ async function handleCallback(env, query, note) {
   await answer(texts[action], true);
 }
 
+const CHECK_COMMAND = /^\/check(?:@([A-Za-z0-9_]+))?(?:\s+([\s\S]*))?$/;
+
+function personName(user) {
+  if (!user) {
+    return '';
+  }
+  const name = [user.first_name, user.last_name].filter(Boolean).join(' ');
+  return [name, user.username ? '@' + user.username : ''].filter(Boolean).join(' ');
+}
+
+function forwardedUser(message) {
+  const origin = message && message.forward_origin;
+  if (origin && origin.type === 'user' && origin.sender_user) {
+    return { user: origin.sender_user };
+  }
+  if (origin && origin.type === 'hidden_user') {
+    return { hidden: origin.sender_user_name || 'скрытый аккаунт' };
+  }
+  if (message && message.forward_from) {
+    return { user: message.forward_from };
+  }
+  if (message && message.forward_sender_name) {
+    return { hidden: message.forward_sender_name };
+  }
+  if (message && (origin || message.forward_from_chat)) {
+    return { chat: true };
+  }
+  return null;
+}
+
+async function checkTarget(env, message, argument) {
+  const raw = String(argument || '').trim().split(/\s+/)[0] || '';
+  if (raw) {
+    const id = raw.replace(/^ID/i, '');
+    if (/^[1-9][0-9]{0,19}$/.test(id)) {
+      return { id, name: 'ID ' + id };
+    }
+    const username = /^(?:@|(?:https?:\/\/)?(?:t\.me|telegram\.me)\/)?([A-Za-z][A-Za-z0-9_]{3,31})\/?$/.exec(raw);
+    if (!username) {
+      return { error: 'Напиши ID или @юзернейм: /check 123456789' };
+    }
+    const response = await stats(env, '/check-name?name=' + encodeURIComponent(username[1].toLowerCase()));
+    if (response && response.ok) {
+      const found = await response.json();
+      return { id: String(found.id), name: '@' + username[1] + ' (ID ' + found.id + ')' };
+    }
+    return { error: 'По @' + username[1] + ' ID не нашёл: Telegram не даёт ботам искать людей по юзернейму. Перешли мне любое его сообщение, ответь /check на его сообщение в группе или напиши /check ID.' };
+  }
+  const reply = message.reply_to_message;
+  if (reply && !reply.forum_topic_created) {
+    const origin = forwardedUser(reply);
+    if (origin) {
+      return origin.user ? { id: String(origin.user.id), name: personName(origin.user) } : { error: origin.hidden ? origin.hidden + ' скрыл аккаунт в пересылке, по такому сообщению ID не узнать. Напиши /check ID.' : 'Это пересылка из канала или группы, а не от человека.' };
+    }
+    if (reply.sender_chat) {
+      return { error: 'Это сообщение от имени канала или группы, а не от человека.' };
+    }
+    if (reply.from && !reply.from.is_bot) {
+      return { id: String(reply.from.id), name: personName(reply.from) };
+    }
+  }
+  return { id: String(message.from.id), name: personName(message.from) || 'ты' };
+}
+
+function checkText(target, data) {
+  const lines = ['🔎 ' + (target.name || 'ID ' + target.id) + (target.name && target.name.includes(target.id) ? '' : ' · ID ' + target.id)];
+  if (data.installs.length) {
+    lines.push('AyuGram: ✅ установлен (' + data.installs.length + ' устр.), последняя активность ' + when(data.installs[0].seen));
+  } else {
+    lines.push('AyuGram: ❌ не найден. Либо не установлен, либо в нём выключена статистика, либо этот аккаунт в нём ни разу не открывали.');
+  }
+  if (data.ban) {
+    lines.push('Статус: ⛔ забанен ' + when(data.ban.time) + ' · причина: ' + reasonLabel(data.ban.reason, data.ban.note));
+  } else if (data.warning) {
+    lines.push('Статус: ⚠️ предупреждён ' + when(data.warning.time));
+  }
+  data.installs.slice(0, 10).forEach((install, index) => lines.push((index + 1) + '. ' + installLine(install)));
+  return lines.join('\n').slice(0, 4000);
+}
+
+function checkShort(target, data) {
+  const name = target.name || 'ID ' + target.id;
+  return data.installs.length ? '✅ ' + name + ': AyuGram установлен, последняя активность ' + when(data.installs[0].seen) : '❌ ' + name + ': AyuGram не найден';
+}
+
+async function isCheck(env, message) {
+  if (typeof message.text !== 'string') {
+    return false;
+  }
+  const match = CHECK_COMMAND.exec(message.text.trim());
+  if (!match) {
+    return false;
+  }
+  if (match[1]) {
+    const own = await botUsername(env);
+    return !own || own.toLowerCase() === match[1].toLowerCase();
+  }
+  return true;
+}
+
+async function checkCommand(env, owner, message, forward) {
+  const own = String(message.chat.id) === owner;
+  const match = forward ? null : CHECK_COMMAND.exec(message.text.trim());
+  const target = forward ? (forward.user ? { id: String(forward.user.id), name: personName(forward.user) } : { error: forward.hidden ? forward.hidden + ' скрыл аккаунт в пересылке, по такому сообщению ID не узнать. Напиши /check ID.' : 'Это пересылка из канала или группы, а не от человека.' }) : await checkTarget(env, message, match && match[2]);
+  const answer = (text) => telegram(env, 'sendMessage', { chat_id: message.chat.id, text, reply_parameters: { message_id: message.message_id, allow_sending_without_reply: true }, link_preview_options: { is_disabled: true } });
+  if (target.error) {
+    await answer(target.error);
+    return;
+  }
+  const response = await stats(env, '/check/' + target.id);
+  const data = response && response.ok ? await response.json() : null;
+  if (!data) {
+    await answer('Не получилось, попробуй ещё раз');
+    return;
+  }
+  if (own) {
+    await answer(checkText(target, data));
+    return;
+  }
+  await answer(checkShort(target, data));
+  await telegram(env, 'sendMessage', { chat_id: owner, text: checkText(target, data), link_preview_options: { is_disabled: true } });
+}
+
 const VERIFY_TEXTS = {
   ready: (code) => '🔐 AyuGram: confirm Profile extras\n\nTap the button to link Profile extras in AyuGram to this Telegram account. Check that AyuGram shows the same code: ' + code + '.\nConfirm only if you started this yourself in your own AyuGram. Never confirm a link someone sent you.\n\n🔐 AyuGram: подтверждение украшений профиля\n\nНажмите кнопку, чтобы привязать украшения профиля в AyuGram к этому аккаунту Telegram. Проверьте, что AyuGram показывает тот же код: ' + code + '.\nПодтверждайте, только если сами начали проверку в своём AyuGram. Никогда не подтверждайте ссылку, которую вам прислали.',
   verified: '✅ Done. Go back to AyuGram: Profile extras can be edited now.\n\n✅ Готово. Вернитесь в AyuGram: теперь украшения профиля можно менять.',
@@ -549,6 +672,77 @@ async function handleVerify(env, request) {
   await telegram(env, 'answerCallbackQuery', { callback_query_id: request.query.id, text: text.split('\n')[0], show_alert: result.status !== 'verified' });
 }
 
+const LOOKUP_LIMIT = 30;
+const LOOKUP_WINDOW = 60000;
+const lookupHits = new Map();
+
+function lookupAllowed(env, from) {
+  if (!from || !from.id) {
+    return false;
+  }
+  if (String(env.LOOKUP_PUBLIC || '') !== '1' && String(from.id) !== String(env.REPORT_CHAT_ID)) {
+    return false;
+  }
+  const now = Date.now();
+  const key = String(from.id);
+  const hits = (lookupHits.get(key) || []).filter((time) => now - time < LOOKUP_WINDOW);
+  if (hits.length >= LOOKUP_LIMIT) {
+    lookupHits.set(key, hits);
+    return false;
+  }
+  hits.push(now);
+  lookupHits.set(key, hits);
+  if (lookupHits.size > 5000) {
+    lookupHits.clear();
+  }
+  return true;
+}
+
+async function lookupUser(env, id) {
+  const response = await telegram(env, 'getChat', { chat_id: id }).catch(() => null);
+  const data = response && response.ok ? await response.json().catch(() => null) : null;
+  const chat = data && data.ok ? data.result : null;
+  if (!chat || chat.type !== 'private' || String(chat.id) !== id) {
+    return null;
+  }
+  return chat;
+}
+
+async function handleLookup(env, query) {
+  const empty = () => telegram(env, 'answerInlineQuery', { inline_query_id: query.id, results: [], cache_time: 0, is_personal: true });
+  const raw = String(query.query || '').trim().replace(/^ID/i, '');
+  if (!/^[1-9][0-9]{0,19}$/.test(raw) || !lookupAllowed(env, query.from)) {
+    await empty();
+    return;
+  }
+  const chat = await lookupUser(env, raw);
+  if (!chat) {
+    await empty();
+    return;
+  }
+  const name = [chat.first_name, chat.last_name].filter(Boolean).join(' ').trim() || 'ID ' + raw;
+  const username = chat.username ? '@' + chat.username : '';
+  const result = {
+    type: 'article',
+    id: 'u' + raw,
+    title: name,
+    description: [username, 'ID ' + raw].filter(Boolean).join(' · '),
+    input_message_content: {
+      message_text: [name, username].filter(Boolean).join(' '),
+      entities: [{ type: 'text_mention', offset: 0, length: name.length, user: { id: Number(raw), is_bot: false, first_name: chat.first_name || name } }],
+    },
+  };
+  const answered = await telegram(env, 'answerInlineQuery', { inline_query_id: query.id, results: [result], cache_time: 0, is_personal: true });
+  if (answered && answered.ok) {
+    return;
+  }
+  delete result.input_message_content.entities;
+  const plain = await telegram(env, 'answerInlineQuery', { inline_query_id: query.id, results: [result], cache_time: 0, is_personal: true });
+  if (!plain || !plain.ok) {
+    await empty();
+  }
+}
+
 let menuCleared = false;
 
 export async function handleBot(request, env, ctx) {
@@ -562,6 +756,15 @@ export async function handleBot(request, env, ctx) {
   try {
     update = await request.json();
   } catch {
+    return new Response('ok\n');
+  }
+  if (update && update.inline_query) {
+    const task = handleLookup(env, update.inline_query).catch(() => console.log('bot lookup failed'));
+    if (ctx && typeof ctx.waitUntil === 'function') {
+      ctx.waitUntil(task);
+    } else {
+      await task;
+    }
     return new Response('ok\n');
   }
   const verify = verifyRequest(update);
@@ -588,8 +791,13 @@ export async function handleBot(request, env, ctx) {
       await telegram(env, 'deleteMyCommands', { scope: { type: 'chat', chat_id: owner } });
       await telegram(env, 'setChatMenuButton', { chat_id: owner, menu_button: { type: 'default' } });
     }
+    const forward = message && message.chat && String(message.chat.id) === owner && !(typeof message.text === 'string' && message.text.startsWith('/')) ? forwardedUser(message) : null;
     if (query) {
       await handleCallback(env, query);
+    } else if (message && message.chat && message.from && await isCheck(env, message)) {
+      await checkCommand(env, owner, message);
+    } else if (forward && !forward.chat) {
+      await checkCommand(env, owner, message, forward);
     } else if (message && message.chat && String(message.chat.id) === owner && typeof message.text === 'string') {
       if (/^\/market(\s|$|@)/.test(message.text)) {
         const pending = await marketPendingText(env);
@@ -643,7 +851,7 @@ export async function handleBot(request, env, ctx) {
           await telegram(env, 'sendMessage', { chat_id: owner, text: '⛔ Готово. Причина: ' + note });
         }
       } else if (message.text.startsWith('/start')) {
-        await telegram(env, 'sendMessage', { chat_id: owner, text: 'Готов. Жалобы на скам и заявки в маркетплейс плагинов приходят сюда. /bans — список банов и блокировок с кнопками снятия. /market — плагины, которые ждут проверки. /stats — рост: новые установки за день, неделю и всё время. /links — опасные домены, /blocklink домен — добавить, /unblocklink домен — убрать. /blockrepo владелец/репо причина — заблокировать все сборки из чужого репозитория, /unblockrepo — снять.' });
+        await telegram(env, 'sendMessage', { chat_id: owner, text: 'Готов. Жалобы на скам и заявки в маркетплейс плагинов приходят сюда. /bans — список банов и блокировок с кнопками снятия. /market — плагины, которые ждут проверки. /stats — рост: новые установки за день, неделю и всё время. /check — стоит ли у человека AyuGram: ответь так на его сообщение в группе, перешли мне его сообщение или напиши /check ID. /links — опасные домены, /blocklink домен — добавить, /unblocklink домен — убрать. /blockrepo владелец/репо причина — заблокировать все сборки из чужого репозитория, /unblockrepo — снять.' });
       }
     }
   })().catch(() => console.log('bot update failed'));

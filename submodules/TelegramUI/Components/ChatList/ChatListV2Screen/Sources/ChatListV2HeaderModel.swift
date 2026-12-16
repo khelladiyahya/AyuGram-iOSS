@@ -641,7 +641,7 @@ final class ChatListV2HeaderModel {
             rootController.openSettings(edit: false)
             return
         }
-        if let navigationController = accountSettingsController.navigationController as? NavigationController {
+        if let navigationController = accountSettingsController.navigationController as? NavigationController, navigationController.viewControllers.contains(where: { $0 === accountSettingsController }) {
             let _ = navigationController.popToViewController(accountSettingsController, animated: true)
             return
         }

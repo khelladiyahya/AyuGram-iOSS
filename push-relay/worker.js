@@ -11,7 +11,7 @@ import { GUIDE, GUIDE_VERSION } from './guide.js';
 import { handleBadges, handleCryptoPayHook, handleRocketHook, checkBadgePayments } from './badges.js';
 import { handleStats, ipTag } from './stats.js';
 import { handleBot } from './bot.js';
-import { handleProfile } from './profile.js';
+import { botUsername, handleProfile } from './profile.js';
 import { handleMarket, isMarketRequest, marketSweep } from './market.js';
 import { handleLinks } from './links.js';
 import { handleLyrics } from './lyrics.js';
@@ -1374,6 +1374,10 @@ export default {
     }
     if (url.pathname === '/lyrics') {
       return handleLyrics(request, env, url, ctx);
+    }
+    if (request.method === 'GET' && url.pathname === '/lookup/bot') {
+      const username = await botUsername(env).catch(() => '');
+      return new Response(JSON.stringify({ username: username || null }), { status: username ? 200 : 503, headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=3600' } });
     }
     if (url.pathname === '/tg/hook') {
       return handleBot(request, env, ctx);

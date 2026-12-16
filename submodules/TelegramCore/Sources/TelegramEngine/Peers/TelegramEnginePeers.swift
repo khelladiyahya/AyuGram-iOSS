@@ -163,6 +163,10 @@ public extension TelegramEngine {
             return _internal_ayuPeekOnline(account: self.account, peerId: peerId, bridges: bridges.map { $0.account })
         }
 
+        public func ayuOpenById(id: Int64, bots: [String]) -> Signal<AyuOpenByIdResult, NoError> {
+            return _internal_ayuOpenById(account: self.account, userId: id, bots: bots)
+        }
+
         public func addressNameAvailability(domain: AddressNameDomain, name: String) -> Signal<AddressNameAvailability, NoError> {
             return _internal_addressNameAvailability(account: self.account, domain: domain, name: name)
         }
