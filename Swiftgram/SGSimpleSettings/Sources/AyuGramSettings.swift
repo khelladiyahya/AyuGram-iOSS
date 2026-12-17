@@ -435,6 +435,17 @@ public struct AyuGramExtraSettings: Codable, Equatable {
     public var sensitiveContent = false
     public var nsfwFilter = false
     public var loudWarning = true
+    public var stripMediaMetadata = false
+    public var randomFileNames = false
+    public var cleanTrackingLinks = false
+    public var blurAppSwitcher = false
+    public var noVoiceAutoplay = false
+    public var rememberPlaybackSpeed = false
+    public var playerKeepScreenOn = false
+    public var disableHaptics = false
+    public var accentPerAccount = false
+    public var hidePaidReactionGlow = false
+    public var translateInputButton = false
     /// Keeps the app running in the background with silent audio and posts local notifications: 0 off, -1 always, else minutes after leaving the app.
 
     public var sendsSilently: Bool {
@@ -480,6 +491,17 @@ public struct AyuGramExtraSettings: Codable, Equatable {
         self.sensitiveContent = try container.decodeIfPresent(Bool.self, forKey: .sensitiveContent) ?? defaults.sensitiveContent
         self.nsfwFilter = try container.decodeIfPresent(Bool.self, forKey: .nsfwFilter) ?? defaults.nsfwFilter
         self.loudWarning = try container.decodeIfPresent(Bool.self, forKey: .loudWarning) ?? defaults.loudWarning
+        self.stripMediaMetadata = try container.decodeIfPresent(Bool.self, forKey: .stripMediaMetadata) ?? defaults.stripMediaMetadata
+        self.randomFileNames = try container.decodeIfPresent(Bool.self, forKey: .randomFileNames) ?? defaults.randomFileNames
+        self.cleanTrackingLinks = try container.decodeIfPresent(Bool.self, forKey: .cleanTrackingLinks) ?? defaults.cleanTrackingLinks
+        self.blurAppSwitcher = try container.decodeIfPresent(Bool.self, forKey: .blurAppSwitcher) ?? defaults.blurAppSwitcher
+        self.noVoiceAutoplay = try container.decodeIfPresent(Bool.self, forKey: .noVoiceAutoplay) ?? defaults.noVoiceAutoplay
+        self.rememberPlaybackSpeed = try container.decodeIfPresent(Bool.self, forKey: .rememberPlaybackSpeed) ?? defaults.rememberPlaybackSpeed
+        self.playerKeepScreenOn = try container.decodeIfPresent(Bool.self, forKey: .playerKeepScreenOn) ?? defaults.playerKeepScreenOn
+        self.disableHaptics = try container.decodeIfPresent(Bool.self, forKey: .disableHaptics) ?? defaults.disableHaptics
+        self.accentPerAccount = try container.decodeIfPresent(Bool.self, forKey: .accentPerAccount) ?? defaults.accentPerAccount
+        self.hidePaidReactionGlow = try container.decodeIfPresent(Bool.self, forKey: .hidePaidReactionGlow) ?? defaults.hidePaidReactionGlow
+        self.translateInputButton = try container.decodeIfPresent(Bool.self, forKey: .translateInputButton) ?? defaults.translateInputButton
     }
 }
 

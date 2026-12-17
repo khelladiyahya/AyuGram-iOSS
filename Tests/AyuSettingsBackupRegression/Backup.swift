@@ -112,4 +112,45 @@ do { _ = try Backup.read(oversized); preconditionFailure() } catch AyuGramSettin
 do { _ = try Backup.read(archive(["format": "ayugram.settings"])); preconditionFailure() } catch AyuGramSettingsBackupError.wrongFormat {}
 do { _ = try Backup.read(archive(["format": "ayugram.settings", "version": 1, "files": []])); preconditionFailure() } catch AyuGramSettingsBackupError.wrongFormat {}
 do { _ = try Backup.read(archive(["format": "ayugram.settings", "version": 2])); preconditionFailure() } catch AyuGramSettingsBackupError.newerVersion {}
+typealias Rules = AyuGramNotificationRules
+precondition(Rules.contains(minute: 23 * 60 + 30, start: 23 * 60, end: 8 * 60) && Rules.contains(minute: 7 * 60, start: 23 * 60, end: 8 * 60))
+precondition(!Rules.contains(minute: 8 * 60, start: 23 * 60, end: 8 * 60) && !Rules.contains(minute: 12 * 60, start: 23 * 60, end: 8 * 60))
+precondition(Rules.contains(minute: 13 * 60, start: 12 * 60, end: 14 * 60) && !Rules.contains(minute: 14 * 60, start: 12 * 60, end: 14 * 60))
+precondition(Rules.contains(minute: 0, start: 600, end: 600))
+precondition(Rules.parseTime("23:00") == 1380 && Rules.parseTime("7.5") == 425 && Rules.parseTime("8") == 480 && Rules.parseTime("24") == 0)
+precondition(Rules.parseTime("25:00") == nil && Rules.parseTime("10:60") == nil && Rules.parseTime("abc") == nil && Rules.parseTime("1:2:3") == nil)
+precondition(Rules.formatTime(425) == "07:05" && Rules.formatTime(5000) == "23:59")
+precondition(Rules.parseKeywords(" Работа, работа;deploy\n\n Ёлка ") == ["Работа", "deploy", "Ёлка"])
+var rules = Rules()
+precondition(rules.keywordVerdict(text: "hello", isMentionOrReply: false) == .pass)
+rules.keywordFilter = true
+precondition(rules.keywordVerdict(text: "hello", isMentionOrReply: false) == .pass)
+rules.keywords = ["Deploy", "срочно"]
+precondition(rules.keywordVerdict(text: "the DEPLOY is done", isMentionOrReply: false) == .pass)
+precondition(rules.keywordVerdict(text: "Это СРОЧНО", isMentionOrReply: false) == .pass)
+precondition(rules.keywordVerdict(text: "hello", isMentionOrReply: false) == .hide)
+precondition(rules.keywordVerdict(text: "hello", isMentionOrReply: true) == .pass)
+rules.keywordHide = false
+rules.keywordMentions = false
+precondition(rules.keywordVerdict(text: "hello", isMentionOrReply: true) == .quiet)
+rules.quietHours = true
+rules.quietStart = 22 * 60
+rules.quietEnd = 6 * 60
+var utc = Calendar(identifier: .gregorian)
+utc.timeZone = TimeZone(identifier: "UTC")!
+let night = utc.date(from: DateComponents(year: 2026, month: 1, day: 1, hour: 23, minute: 15))!
+let noon = utc.date(from: DateComponents(year: 2026, month: 1, day: 1, hour: 12))!
+precondition(rules.isQuiet(at: night, calendar: utc) && !rules.isQuiet(at: noon, calendar: utc))
+let legacyRules = try JSONDecoder().decode(Rules.self, from: Data(#"{"quietHours":true,"quietStart":99999,"keywords":[" a ","A",""]}"#.utf8))
+precondition(legacyRules.quietHours && legacyRules.quietStart == 1439 && legacyRules.quietEnd == 480 && legacyRules.keywords == ["a"])
+Rules.current = rules
+precondition(Rules.current == rules)
+let rulesGroup = UserDefaults(suiteName: APP_GROUP_IDENTIFIER)!
+precondition(rulesGroup.data(forKey: Rules.storageKey) == testDefaults.data(forKey: Rules.storageKey))
+let rulesData = testDefaults.data(forKey: Rules.storageKey)!
+testDefaults.removeObject(forKey: Rules.storageKey)
+Rules.reloadFromStore()
+precondition(rulesGroup.data(forKey: Rules.storageKey) == nil)
+let rulesRestore = Backup.apply(["standard": [Rules.storageKey: rulesData]])
+precondition(rulesRestore.settings == 1 && Rules.current == rules && rulesGroup.data(forKey: Rules.storageKey) == rulesData)
 print("AyuGram backup: settings-only, media, private fields, legacy restore, file limits and linked assets passed")

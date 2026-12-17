@@ -17,6 +17,7 @@ import UniversalMediaPlayer
 import PeerMessagesMediaPlaylist
 import AyuSpotify
 import SGSettingsUI
+import SGSimpleSettings
 
 private final class AyuDisplayLinkTarget: NSObject {
     private let action: () -> Void
@@ -274,6 +275,7 @@ final class AyuMusicPlayerController: ViewController, OverlayAudioPlayerControll
     private let context: AccountContext
     private let chatLocation: ChatLocation
     private let type: MediaManagerPlayerType
+    private let ayuIdleTimerDisposable = MetaDisposable()
     private let initialMessageId: EngineMessage.Id
     private let initialOrder: MusicPlaybackSettingsOrder
     private let playlistLocation: SharedMediaPlaylistLocation?
@@ -405,6 +407,7 @@ final class AyuMusicPlayerController: ViewController, OverlayAudioPlayerControll
     }
 
     deinit {
+        self.ayuIdleTimerDisposable.dispose()
         self.spotifyDisposable.dispose()
         self.spotifyConnectionDisposable.dispose()
         if let spotifyObserver = self.spotifyObserver {
@@ -2163,6 +2166,9 @@ final class AyuMusicPlayerController: ViewController, OverlayAudioPlayerControll
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         self.startDisplayLink()
+        if AyuGramSettings.shared.extra.playerKeepScreenOn {
+            self.ayuIdleTimerDisposable.set(self.context.sharedContext.applicationBindings.pushIdleTimerExtension())
+        }
         if !self.animatedIn {
             self.animatedIn = true
             self.animateIn()
@@ -2172,6 +2178,7 @@ final class AyuMusicPlayerController: ViewController, OverlayAudioPlayerControll
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         self.stopDisplayLink()
+        self.ayuIdleTimerDisposable.set(nil)
     }
 
     private func animateIn() {

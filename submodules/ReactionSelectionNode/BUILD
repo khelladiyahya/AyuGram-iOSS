@@ -31,6 +31,7 @@ swift_library(
     deps = [
         ":ReactionContextGeometry",
         "//submodules/TelegramCore:TelegramCore",
+        "//Swiftgram/SGSimpleSettings:SGSimpleSettings",
         "//submodules/AsyncDisplayKit:AsyncDisplayKit",
         "//submodules/Display:Display",
         "//submodules/SSignalKit/SwiftSignalKit:SwiftSignalKit",

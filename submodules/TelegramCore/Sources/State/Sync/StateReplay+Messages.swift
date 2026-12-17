@@ -329,7 +329,7 @@ extension ReplayContext {
         let restored = ayuGramRestoreNotifiedMessages(transaction: transaction, globalIds: ids)
         let resolvedIds = Array(Set(transaction.messageIdsForGlobalIds(ids) + restored))
         ayuGramLogDeletion(transaction: transaction, source: "private/group", ids: resolvedIds, unresolved: max(0, ids.count - resolvedIds.count))
-        ayuGramDeleteRemoteMessages(transaction: transaction, mediaBox: mediaBox, ids: resolvedIds)
+        ayuGramDeleteRemoteMessages(transaction: transaction, mediaBox: mediaBox, ids: resolvedIds, alerts: true)
         deletedMessageIds.append(contentsOf: ids.map { .global($0) })
         if attributed < Set(ids).count {
             forgetMessageCountersOfUnattributedIds(transaction: transaction)
@@ -339,7 +339,7 @@ extension ReplayContext {
     func applyDeleteMessages(_ ids: [MessageId]) {
         ayuGramRestoreNotifiedMessages(transaction: transaction, ids: ids)
         ayuGramLogDeletion(transaction: transaction, source: "channel", ids: ids)
-        ayuGramDeleteRemoteMessages(transaction: transaction, mediaBox: mediaBox, ids: ids, manualAddMessageThreadStatsDifference: { id, add, remove in
+        ayuGramDeleteRemoteMessages(transaction: transaction, mediaBox: mediaBox, ids: ids, alerts: true, manualAddMessageThreadStatsDifference: { id, add, remove in
             self.addMessageThreadStatsDifference(threadKey: id, remove: remove, addedMessagePeer: nil, addedMessageId: nil, isOutgoing: false)
         })
         deletedMessageIds.append(contentsOf: ids.map { .messageId($0) })
@@ -359,7 +359,7 @@ extension ReplayContext {
     }
     
     func applyEditMessage(_ id: MessageId, _ message: StoreMessage) {
-        let ayuEdit = ayuGramRecordEdit(transaction: transaction, mediaBox: mediaBox, id: id, updated: message)
+        let ayuEdit = ayuGramRecordEdit(transaction: transaction, mediaBox: mediaBox, id: id, updated: message, alerts: true)
         var generatedEvent: (reactionAuthor: Peer, reaction: MessageReaction.Reaction, message: Message, timestamp: Int32)?
         transaction.updateMessage(id, update: { previousMessage in
             let peers: [PeerId:Peer] = previousMessage.peers.reduce([:], { current, value in

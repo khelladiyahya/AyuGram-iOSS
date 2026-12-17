@@ -15,7 +15,7 @@ import SGStrings
 import AyuSpotify
 
 private enum AyuScreenSection: Int32 {
-    case hero, ghost, hide, behavior, content, chats, sending, history, transfer, video, readAll, client, power, powerRules, update, security, support, assistant, donate, pages, other, search
+    case hero, ghost, hide, behavior, content, chats, sending, history, transfer, video, readAll, client, power, powerRules, update, security, support, assistant, donate, pages, other, search, outgoing, playback
 }
 
 private enum AyuScreenPage: Equatable {
@@ -29,9 +29,9 @@ private enum AyuScreenPage: Equatable {
             }
             return [.hero, .update, .pages, .other]
         case .privacy:
-            return [.ghost, .hide, .behavior, .content]
+            return [.ghost, .hide, .behavior, .content, .outgoing]
         case .chats:
-            return [.chats, .sending, .history, .transfer, .video, .readAll]
+            return [.chats, .playback, .sending, .history, .transfer, .video, .readAll]
         case .ai:
             return [.assistant]
         case .client:
@@ -75,12 +75,13 @@ private enum AyuScreenToggle: Equatable {
     case ignoreProtection, screenshots, ignoreIOSRestrictions, sensitiveContent, nsfwFilter, loudWarning
     case history, premium
     case scheduleInGhost, disableAds, disableLinkWarning, disableGreeting, dimDeleted, repeatMessage, confirmStickers, confirmGifs, confirmRead, linkedPostMedia
+    case stripMediaMetadata, randomFileNames, cleanTrackingLinks, blurAppSwitcher, noVoiceAutoplay, rememberPlaybackSpeed, playerKeepScreenOn, disableHaptics, accentPerAccount, hidePaidReactionGlow, translateInputButton
     case anonymousStats, assistantBubble, disableLiquidGlass, androidInterface, virtualKeyboard, chatCopilot, styleLearning, aiChatCommand, aiSignature
     case checkLinks, scriptGuard, sessionGuard, cap60, aiServerHelp, legacyLayout, profileV2, chatListV2, legacyPlayer, lyricsRomanization, appleMusic, musicLinkCards, musicIsland, thermalAdaptive, backgroundPause, heatGuard, powerAll, lowPowerAsHeat
 }
 
 private enum AyuScreenLink: Equatable {
-    case history, appearance, effects, update, checkUpdates, channel, developer, importChat, silentSending, sessionLog, buildInfo, reportScam, searchEngine, assistant, aiProvider, aiKey, aiModel, donate, aiLanguage, aiPersona, aiStyle, aiChatPrefix, aiTypingSpeed, larpStars, larpTon, plugins, supporter, video, profileExtras, deepLinks, hiddenChats, exportSettings, importSettings, ghostExceptions, sendingSettings, swiftgram, swiftgramPro, panels, readAllMessages, chatListLook, fakeLocation, floatingWindow, openById
+    case history, appearance, effects, update, checkUpdates, channel, developer, importChat, silentSending, sessionLog, buildInfo, reportScam, searchEngine, assistant, aiProvider, aiKey, aiModel, donate, aiLanguage, aiPersona, aiStyle, aiChatPrefix, aiTypingSpeed, larpStars, larpTon, plugins, supporter, video, profileExtras, deepLinks, hiddenChats, exportSettings, importSettings, ghostExceptions, sendingSettings, swiftgram, swiftgramPro, panels, readAllMessages, chatListLook, fakeLocation, floatingWindow, notificationRules, openById, voiceEffects
     case page(AyuScreenPage)
     case profileDesigner
     case spotify
@@ -329,6 +330,13 @@ private func ayuScreenAllEntries(data: PresentationData, privacy: AyuGramPrivacy
     entries.append(.toggle(id: 427, section: .content, key: .loudWarning, symbol: "speaker.wave.3.fill", tint: .orange, title: s("Ayu.LoudWarning"), subtitle: s("Ayu.LoudWarningInfo"), value: extra.loudWarning, enabled: true))
     entries.append(.footer(id: 430, section: .content, text: s("Ayu.ContentFooter")))
 
+    entries.append(.header(id: 4301, section: .outgoing, text: s("Ayu.Outgoing.Section")))
+    entries.append(.toggle(id: 4302, section: .outgoing, key: .stripMediaMetadata, symbol: "location.slash.fill", tint: .red, title: s("Ayu.StripMetadata"), subtitle: s("Ayu.StripMetadataInfo"), value: extra.stripMediaMetadata, enabled: true))
+    entries.append(.toggle(id: 4303, section: .outgoing, key: .randomFileNames, symbol: "shuffle", tint: .indigo, title: s("Ayu.RandomFileNames"), subtitle: s("Ayu.RandomFileNamesInfo"), value: extra.randomFileNames, enabled: true))
+    entries.append(.toggle(id: 4304, section: .outgoing, key: .cleanTrackingLinks, symbol: "link.badge.plus", tint: .green, title: s("Ayu.CleanLinks"), subtitle: s("Ayu.CleanLinksInfo"), value: extra.cleanTrackingLinks, enabled: true))
+    entries.append(.toggle(id: 4305, section: .outgoing, key: .blurAppSwitcher, symbol: "eye.slash.fill", tint: .gray, title: s("Ayu.BlurSwitcher"), subtitle: s("Ayu.BlurSwitcherInfo"), value: extra.blurAppSwitcher, enabled: true))
+    entries.append(.footer(id: 4306, section: .outgoing, text: s("Ayu.Outgoing.Footer")))
+
     entries.append(.header(id: 431, section: .chats, text: s("Ayu.ChatsSection")))
     entries.append(.toggle(id: 432, section: .chats, key: .disableAds, symbol: "megaphone.fill", tint: .orange, title: s("Ayu.DisableAds"), subtitle: nil, value: extra.disableAds, enabled: true))
     entries.append(.toggle(id: 433, section: .chats, key: .disableLinkWarning, symbol: "link", tint: .blue, title: s("Ayu.DisableLinkWarning"), subtitle: nil, value: extra.disableLinkWarning, enabled: true))
@@ -338,8 +346,17 @@ private func ayuScreenAllEntries(data: PresentationData, privacy: AyuGramPrivacy
     entries.append(.toggle(id: 437, section: .chats, key: .confirmStickers, symbol: "face.smiling.inverse", tint: .pink, title: s("Ayu.ConfirmStickers"), subtitle: nil, value: extra.confirmStickers, enabled: true))
     entries.append(.toggle(id: 438, section: .chats, key: .confirmGifs, symbol: "play.rectangle.fill", tint: .purple, title: s("Ayu.ConfirmGifs"), subtitle: nil, value: extra.confirmGifs, enabled: true))
     entries.append(.toggle(id: 4384, section: .chats, key: .linkedPostMedia, symbol: "photo.on.rectangle", tint: .blue, title: s("Ayu.LinkedPostMedia"), subtitle: s("Ayu.LinkedPostMediaInfo"), value: extra.linkedPostMedia, enabled: true))
+    entries.append(.link(id: 4387, section: .chats, link: .voiceEffects, symbol: "waveform", tint: .orange, title: s("Ayu.VoiceFx.Title"), label: ""))
     entries.append(.link(id: 4385, section: .chats, link: .floatingWindow, symbol: "pip.fill", tint: .blue, title: s("Ayu.Floating.Title"), label: s(AyuGramFloatingCorner.current.titleKey)))
+    let notifyRules = AyuGramNotificationRules.current
+    entries.append(.link(id: 4386, section: .chats, link: .notificationRules, symbol: "bell.badge.fill", tint: .red, title: s("Ayu.NotifyRules.Title"), label: notifyRules.quietHours || notifyRules.keywordFilter || notifyRules.alertsEnabled ? s("Ayu.NotifyRules.On") : ""))
     entries.append(.footer(id: 439, section: .chats, text: s("Ayu.LocalOnly")))
+
+    entries.append(.header(id: 4391, section: .playback, text: s("Ayu.Playback.Section")))
+    entries.append(.toggle(id: 4392, section: .playback, key: .noVoiceAutoplay, symbol: "waveform.slash", tint: .orange, title: s("Ayu.NoVoiceAutoplay"), subtitle: s("Ayu.NoVoiceAutoplayInfo"), value: extra.noVoiceAutoplay, enabled: true))
+    entries.append(.toggle(id: 4393, section: .playback, key: .rememberPlaybackSpeed, symbol: "gauge.with.dots.needle.67percent", tint: .blue, title: s("Ayu.RememberSpeed"), subtitle: s("Ayu.RememberSpeedInfo"), value: extra.rememberPlaybackSpeed, enabled: true))
+    entries.append(.toggle(id: 4394, section: .playback, key: .playerKeepScreenOn, symbol: "sun.max.fill", tint: .orange, title: s("Ayu.PlayerScreenOn"), subtitle: s("Ayu.PlayerScreenOnInfo"), value: extra.playerKeepScreenOn, enabled: true))
+    entries.append(.footer(id: 4395, section: .playback, text: s("Ayu.LocalOnly")))
 
     let ai = AyuGramAssistantConfig.current
     entries.append(.header(id: 440, section: .assistant, text: s("Ayu.AISection")))
@@ -410,6 +427,10 @@ private func ayuScreenAllEntries(data: PresentationData, privacy: AyuGramPrivacy
     entries.append(.toggle(id: 638, section: .client, key: .legacyPlayer, symbol: "music.note", tint: .pink, title: s("Ayu.LegacyPlayer"), subtitle: s("Ayu.LegacyPlayerInfo"), value: extra.legacyPlayer, enabled: true))
     entries.append(.toggle(id: 641, section: .client, key: .lyricsRomanization, symbol: "character.textbox", tint: .purple, title: s("Ayu.LyricsRomanization"), subtitle: s("Ayu.LyricsRomanizationInfo"), value: extra.lyricsRomanization, enabled: true))
     entries.append(.toggle(id: 643, section: .client, key: .musicLinkCards, symbol: "music.note.list", tint: .pink, title: s("Ayu.MusicLinkCards"), subtitle: s("Ayu.MusicLinkCardsInfo"), value: extra.musicLinkCards, enabled: true))
+    entries.append(.toggle(id: 6441, section: .client, key: .disableHaptics, symbol: "iphone.slash", tint: .gray, title: s("Ayu.DisableHaptics"), subtitle: s("Ayu.DisableHapticsInfo"), value: extra.disableHaptics, enabled: true))
+    entries.append(.toggle(id: 6442, section: .client, key: .accentPerAccount, symbol: "paintpalette.fill", tint: .purple, title: s("Ayu.AccentPerAccount"), subtitle: s("Ayu.AccentPerAccountInfo"), value: extra.accentPerAccount, enabled: true))
+    entries.append(.toggle(id: 6443, section: .client, key: .hidePaidReactionGlow, symbol: "star.slash.fill", tint: .orange, title: s("Ayu.HidePaidGlow"), subtitle: s("Ayu.HidePaidGlowInfo"), value: extra.hidePaidReactionGlow, enabled: true))
+    entries.append(.toggle(id: 6444, section: .client, key: .translateInputButton, symbol: "globe", tint: .blue, title: s("Ayu.TranslateButton"), subtitle: s("Ayu.TranslateButtonInfo"), value: extra.translateInputButton, enabled: true))
     entries.append(.toggle(id: 644, section: .client, key: .musicIsland, symbol: "waveform.circle.fill", tint: .indigo, title: s("Ayu.MusicIsland"), subtitle: s("Ayu.MusicIslandInfo"), value: extra.musicIsland, enabled: true))
     entries.append(.footer(id: 650, section: .client, text: s("Ayu.LocalOnly")))
     if !AyuGramLegacySettingsLayout.isEnabled {
@@ -506,6 +527,17 @@ private func ayuScreenApplyToggle(context: AccountContext, key: AyuScreenToggle,
     case .confirmStickers: settings.updateExtra { $0.confirmStickers = value }
     case .confirmGifs: settings.updateExtra { $0.confirmGifs = value }
     case .linkedPostMedia: settings.updateExtra { $0.linkedPostMedia = value }
+    case .stripMediaMetadata: settings.updateExtra { $0.stripMediaMetadata = value }
+    case .randomFileNames: settings.updateExtra { $0.randomFileNames = value }
+    case .cleanTrackingLinks: settings.updateExtra { $0.cleanTrackingLinks = value }
+    case .blurAppSwitcher: settings.updateExtra { $0.blurAppSwitcher = value }
+    case .noVoiceAutoplay: settings.updateExtra { $0.noVoiceAutoplay = value }
+    case .rememberPlaybackSpeed: settings.updateExtra { $0.rememberPlaybackSpeed = value }
+    case .playerKeepScreenOn: settings.updateExtra { $0.playerKeepScreenOn = value }
+    case .disableHaptics: settings.updateExtra { $0.disableHaptics = value }
+    case .accentPerAccount: settings.updateExtra { $0.accentPerAccount = value }
+    case .hidePaidReactionGlow: settings.updateExtra { $0.hidePaidReactionGlow = value }
+    case .translateInputButton: settings.updateExtra { $0.translateInputButton = value }
     case .confirmRead: settings.updateExtra { $0.confirmReadReceipt = value }
     case .anonymousStats: settings.updateExtra { $0.anonymousStats = value }
     case .checkLinks: AyuGramLinkSafety.checkLinks = value
@@ -869,6 +901,10 @@ private func ayuScreenOpenLink(context: AccountContext, link: AyuScreenLink, pus
         ayuGramOpenByIdPrompt(context: context, push: push, present: present)
     case .floatingWindow:
         push(ayuGramFloatingSettingsController(context: context))
+    case .voiceEffects:
+        push(ayuGramVoiceEffectsController(context: context))
+    case .notificationRules:
+        push(ayuGramNotificationRulesController(context: context))
     case .exportSettings:
         ayuGramExportSettings(context: context, present: present)
     case .importSettings:
@@ -1028,12 +1064,16 @@ private func ayuGramSettingsScreen(context: AccountContext, page: AyuScreenPage)
         let floatingObserver = NotificationCenter.default.addObserver(forName: AyuGramFloatingCorner.didChange, object: nil, queue: .main) { _ in
             subscriber.putNext(0)
         }
+        let notifyRulesObserver = NotificationCenter.default.addObserver(forName: AyuGramNotificationRules.didChange, object: nil, queue: .main) { _ in
+            subscriber.putNext(0)
+        }
         return ActionDisposable {
             NotificationCenter.default.removeObserver(observer)
             NotificationCenter.default.removeObserver(updateObserver)
             NotificationCenter.default.removeObserver(securityObserver)
             NotificationCenter.default.removeObserver(fakeLocationObserver)
             NotificationCenter.default.removeObserver(floatingObserver)
+            NotificationCenter.default.removeObserver(notifyRulesObserver)
         }
     }
     let arguments = AyuScreenArguments(context: context, toggle: { key, value in
@@ -1137,7 +1177,9 @@ private let ayuDeepTargets: [(String, AyuDeepTarget, String, Bool)] = [
     ("panels", .link(.panels), "Ayu.Panels.Title", false),
     ("readall", .link(.readAllMessages), "Ayu.ReadAll.Title", false),
     ("fakelocation", .link(.fakeLocation), "Ayu.FakeLocation.Title", false),
+    ("notifyrules", .link(.notificationRules), "Ayu.NotifyRules.Title", false),
     ("openbyid", .link(.openById), "Ayu.OpenById.Title", false),
+    ("voiceeffects", .link(.voiceEffects), "Ayu.VoiceFx.Title", false),
     ("importsettings", .link(.importSettings), "Ayu.Settings.Import", false),
     ("checkupdates", .link(.checkUpdates), "Ayu.CheckUpdates", false),
     ("donate", .link(.donate), "Ayu.Donate", false),
@@ -1153,7 +1195,8 @@ private let ayuDeepAliases: [String: String] = [
     "apikey": "aikey", "key": "aikey", "aiapikey": "aikey", "token": "aikey", "groqkey": "aikey", "gemini": "geminikey", "geminiapikey": "geminikey",
     "provider": "aiprovider", "model": "aimodel", "language": "ailanguage", "persona": "aipersona", "style": "aistyle", "search": "searchengine",
     "plugin": "plugins", "marketplaces": "marketplace", "store": "marketplace", "submit": "submitplugin", "assistantsettings": "assistant",
-    "deleted": "deletedchats", "effect": "effects", "profileextra": "profileextras", "support": "developer", "fakegeo": "fakelocation", "geo": "fakelocation"
+    "deleted": "deletedchats", "effect": "effects", "profileextra": "profileextras", "support": "developer", "fakegeo": "fakelocation", "geo": "fakelocation",
+    "notificationrules": "notifyrules", "quiethours": "notifyrules", "keywordfilter": "notifyrules", "deletedalerts": "notifyrules"
 ]
 
 private let ayuDeepSettingsAliases: [String: String] = [
@@ -1185,6 +1228,17 @@ private let ayuDeepToggles: [(String, AyuScreenToggle, String, Bool)] = [
     ("confirmstickers", .confirmStickers, "Ayu.ConfirmStickers", false),
     ("confirmgifs", .confirmGifs, "Ayu.ConfirmGifs", false),
     ("linkedpostmedia", .linkedPostMedia, "Ayu.LinkedPostMedia", false),
+    ("stripmetadata", .stripMediaMetadata, "Ayu.StripMetadata", false),
+    ("randomfilenames", .randomFileNames, "Ayu.RandomFileNames", false),
+    ("cleanlinks", .cleanTrackingLinks, "Ayu.CleanLinks", false),
+    ("blurswitcher", .blurAppSwitcher, "Ayu.BlurSwitcher", false),
+    ("novoiceautoplay", .noVoiceAutoplay, "Ayu.NoVoiceAutoplay", false),
+    ("rememberspeed", .rememberPlaybackSpeed, "Ayu.RememberSpeed", false),
+    ("playerscreenon", .playerKeepScreenOn, "Ayu.PlayerScreenOn", false),
+    ("disablehaptics", .disableHaptics, "Ayu.DisableHaptics", false),
+    ("accentperaccount", .accentPerAccount, "Ayu.AccentPerAccount", false),
+    ("hidepaidglow", .hidePaidReactionGlow, "Ayu.HidePaidGlow", false),
+    ("translatebutton", .translateInputButton, "Ayu.TranslateButton", false),
     ("assistantbubble", .assistantBubble, "Ayu.AIBubble", false),
     ("copilot", .chatCopilot, "Ayu.CopilotToggle", false),
     ("stylelearning", .styleLearning, "Ayu.AIStyleLearn", false),
@@ -1450,6 +1504,17 @@ private let ayuSearchToggleKeywords: [String: [String]] = [
     "repeatMessage": ["повторить", "повтор сообщения", "+1", "repeat"],
     "confirmStickers": ["подтверждение стикеров", "случайно отправил стикер", "stickers confirm"],
     "confirmGifs": ["гифки", "гиф", "gif", "gifs confirm"],
+    "stripMediaMetadata": ["метаданные", "exif", "геолокация фото", "gps", "данные камеры", "дата съёмки", "metadata", "location", "camera data"],
+    "randomFileNames": ["имя файла", "случайное имя", "название файла", "file name", "random name", "rename"],
+    "cleanTrackingLinks": ["ссылки", "utm", "fbclid", "трекинг", "метки слежки", "чистые ссылки", "tracking", "clean links"],
+    "blurAppSwitcher": ["размытие", "переключатель приложений", "многозадачность", "скрыть превью", "blur", "app switcher", "multitasking"],
+    "noVoiceAutoplay": ["голосовые", "кружки", "автовоспроизведение", "следующее голосовое", "voice", "autoplay", "round video"],
+    "rememberPlaybackSpeed": ["скорость", "скорость воспроизведения", "ускорение", "speed", "playback rate"],
+    "playerKeepScreenOn": ["экран не гаснет", "плеер", "музыка", "блокировка", "keep screen on", "player", "music"],
+    "disableHaptics": ["вибрация", "тактильный отклик", "отдача", "haptics", "vibration", "taptic"],
+    "accentPerAccount": ["акцентный цвет", "цвет аккаунта", "акцент", "тема аккаунта", "accent", "account color"],
+    "hidePaidReactionGlow": ["платные реакции", "звёзды", "свечение", "мерцание", "paid reactions", "stars", "glow"],
+    "translateInputButton": ["перевод", "переводчик", "перевести перед отправкой", "язык", "translate", "translation"],
     "linkedPostMedia": ["превью", "превью медиа", "медиа постов", "превью поста", "видео в ссылке", "фото в ссылке", "preview", "post media", "media preview", "link media"],
     "assistantBubble": ["ии пузырь", "кнопка ии", "ai bubble", "assistant"],
     "chatCopilot": ["копилот", "подсказки ответов", "copilot", "suggestions"],
@@ -1523,6 +1588,8 @@ private let ayuSearchLinkKeywords: [String: [String]] = [
     "fakeLocation": ["геопозиция", "геолокация", "локация", "местоположение", "gps", "карта", "фейк гео", "location", "fake gps", "spoof"],
     "openById": ["профиль по id", "открыть по id", "айди", "найти по айди", "id", "user id", "profile by id", "open by id"],
     "floatingWindow": ["плавающее окно", "картинка в картинке", "пип", "pip", "floating", "bubble"],
+    "voiceEffects": ["эффекты голоса", "изменение голоса", "голосовые", "робот", "бурундук", "эквалайзер", "мат", "запикивание", "цензура", "voice effects", "voice changer", "robot", "equalizer", "bleep", "swearing", "profanity"],
+    "notificationRules": ["уведомления", "тихие часы", "не беспокоить", "ночью без звука", "ключевые слова", "фильтр уведомлений", "удалённые сообщения", "удаленные сообщения", "изменённые сообщения", "удалённый чат", "сповіщення", "тихі години", "notifications", "quiet hours", "do not disturb", "keywords", "keyword filter", "deleted messages", "edited messages", "deleted chat"],
     "profileDesigner": ["дизайнер профиля", "раскладка", "designer", "layout"],
     "spotify": ["спотифай", "музыка", "сейчас играет", "spotify", "music", "now playing"],
     "sensitiveContent": ["18+", "nsfw"],
@@ -1549,6 +1616,8 @@ private let ayuSearchLinkStringPrefixes: [String: [String]] = [
     "ghostExceptions": ["Ayu.GhostExceptions."],
     "fakeLocation": ["Ayu.FakeLocation."],
     "floatingWindow": ["Ayu.Floating."],
+    "voiceEffects": ["Ayu.VoiceFx."],
+    "notificationRules": ["Ayu.NotifyRules."],
     "deepLinks": ["Ayu.DeepLink."],
     "appearance": ["Ayu.CustomIcon.", "Ayu.AdaptiveIcons.", "Ayu.ArrowIcon.", "Ayu.OLED."],
     "page.Ayu.Power.Section": ["Ayu.Power.", "Ayu.PowerRule.", "Ayu.PowerLevel."]

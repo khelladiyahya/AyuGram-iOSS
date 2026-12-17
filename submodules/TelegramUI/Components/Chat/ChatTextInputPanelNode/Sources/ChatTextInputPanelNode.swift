@@ -7686,9 +7686,20 @@ extension ChatTextInputPanelNode {
     
     func initToolbarIfNeeded(context: AccountContext) {
         guard #available(iOS 13.0, *) else { return }
-        guard SGSimpleSettings.shared.inputToolbar else { return }
-        guard context.sharedContext.immediateSGStatus.status > 1 else { return }
+        let showFormatting = SGSimpleSettings.shared.inputToolbar && context.sharedContext.immediateSGStatus.status > 1
+        let showTranslate = AyuGramSettings.shared.extra.translateInputButton
+        guard showFormatting || showTranslate else { return }
         guard self.toolbarNode == nil else { return }
+        var onTranslate: (() -> Void)?
+        var onTranslateLanguage: (() -> Void)?
+        if showTranslate {
+            onTranslate = { [weak self] in
+                self?.interfaceInteraction?.ayuTranslateInput?(false)
+            }
+            onTranslateLanguage = { [weak self] in
+                self?.interfaceInteraction?.ayuTranslateInput?(true)
+            }
+        }
         let toolbarView = ChatToolbarView(
             onQuote: { [weak self] in
                 guard let strongSelf = self else { return }
@@ -7751,7 +7762,10 @@ extension ChatTextInputPanelNode {
                 strongSelf.interfaceInteraction?.updateTextInputStateAndMode { current, inputMode in
                     return (chatTextInputAddFormattingAttribute(forceRemoveAll: true, current, attribute: ChatTextInputAttributes.allAttributes[0], value: nil), inputMode)
                 }
-            }
+            },
+            onTranslate: onTranslate,
+            onTranslateLanguage: onTranslateLanguage,
+            showFormatting: showFormatting
         )
         let toolbarHostingController = UIHostingController(rootView: toolbarView)
         toolbarHostingController.view.backgroundColor = .clear

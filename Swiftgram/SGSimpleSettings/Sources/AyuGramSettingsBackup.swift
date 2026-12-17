@@ -43,7 +43,8 @@ public enum AyuGramSettingsBackup {
 
     private static let portableDataKeys: Set<String> = [
         "swiftgram.ayuGram.appearance.v1", "swiftgram.ayuGram.effects.v1", "swiftgram.ayuGram.personalization.v1",
-        "swiftgram.ayuGram.video.v1", "ayugram.tabBarLayout.v1", "ayuGram.power.rules.v1"
+        "swiftgram.ayuGram.video.v1", "ayugram.tabBarLayout.v1", "ayuGram.power.rules.v1", "swiftgram.ayuGram.voiceFx.v1",
+        "swiftgram.ayuGram.notifications.v1"
     ]
 
     private static let portableStringKeys: Set<String> = ["swiftgram.ayuGram.iconSelection.v1", "ayugram.assistant.language"]
@@ -59,7 +60,10 @@ public enum AyuGramSettingsBackup {
         "swiftgram.ayuGram.extra.v1": [
             "ghostQuickToggle", "disableAds", "assistantBubble", "disableLiquidGlass", "androidInterface", "virtualKeyboard",
             "disableGreetingSticker", "dimDeletedMessages", "repeatMessage", "profileV2", "chatListV2",
-            "legacyPlayer", "lyricsRomanization", "musicLinkCards", "musicIsland", "linkedPostMedia"
+            "legacyPlayer", "lyricsRomanization", "musicLinkCards", "musicIsland", "linkedPostMedia",
+            "stripMediaMetadata", "randomFileNames", "cleanTrackingLinks", "blurAppSwitcher", "noVoiceAutoplay",
+            "rememberPlaybackSpeed", "playerKeepScreenOn", "disableHaptics", "accentPerAccount", "hidePaidReactionGlow",
+            "translateInputButton"
         ],
         "ayuGram.sending.v1": ["antiCaps", "capitalizeFirst", "tidySpaces", "keepInlineCaption"]
     ]
@@ -384,6 +388,7 @@ public enum AyuGramSettingsBackup {
         groupDefaults?.synchronize()
         AyuGramSending.reloadFromStore()
         AyuGramTabBarLayout.reloadFromStore()
+        AyuGramNotificationRules.reloadFromStore()
         NotificationCenter.default.post(name: AyuGramSettings.didChange, object: nil)
         return AyuGramSettingsBackupSummary(settings: settings, files: files, skippedFiles: skipped)
     }

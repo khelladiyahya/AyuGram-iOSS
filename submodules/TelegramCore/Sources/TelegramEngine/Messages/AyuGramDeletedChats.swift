@@ -54,10 +54,12 @@ func ayuGramDeletedChatPeers(transaction: Transaction) -> Set<Int64> {
 
 /// Called after a remote deletion kept copies of `retained`: a chat whose newest messages
 /// are now all deleted copies lost its whole history.
-func ayuGramFlagDeletedChats(transaction: Transaction, retained: [MessageId]) {
-    guard AyuGramSettings.shared.snapshot.messageHistory else { return }
+@discardableResult
+func ayuGramFlagDeletedChats(transaction: Transaction, retained: [MessageId]) -> [PeerId] {
+    guard AyuGramSettings.shared.snapshot.messageHistory else { return [] }
     var list = ayuGramLoadDeletedChats(transaction: transaction)
     var changed = false
+    var flagged: [PeerId] = []
     let now = Int32(Date().timeIntervalSince1970)
     for (peerId, ids) in Dictionary(grouping: retained, by: { $0.peerId }) where ids.count >= ayuGramDeletedChatMinimum {
         var hasLiveMessage = false
@@ -70,12 +72,16 @@ func ayuGramFlagDeletedChats(transaction: Transaction, retained: [MessageId]) {
         guard !hasLiveMessage else { continue }
         let title = String((transaction.getPeer(peerId)?.debugDisplayTitle ?? "").prefix(256))
         if let index = list.chats.firstIndex(where: { $0.peerId == peerId.toInt64() }) {
+            if list.chats[index].deletedAt < now - 60 {
+                flagged.append(peerId)
+            }
             list.chats[index].deletedAt = now
             if !title.isEmpty {
                 list.chats[index].title = title
             }
         } else {
             list.chats.append(AyuGramDeletedChat(peerId: peerId.toInt64(), title: title, deletedAt: now))
+            flagged.append(peerId)
         }
         if case .notIncluded = transaction.getPeerChatListInclusion(peerId) {
             transaction.updatePeerChatListInclusion(peerId, inclusion: .ifHasMessagesOrOneOf(groupId: .root, pinningIndex: nil, minTimestamp: nil))
@@ -85,6 +91,7 @@ func ayuGramFlagDeletedChats(transaction: Transaction, retained: [MessageId]) {
     if changed {
         transaction.setPreferencesEntry(key: ayuGramDeletedChatsKey, value: PreferencesEntry(list))
     }
+    return flagged
 }
 
 /// The kept copies of deleted messages in a chat, oldest first.

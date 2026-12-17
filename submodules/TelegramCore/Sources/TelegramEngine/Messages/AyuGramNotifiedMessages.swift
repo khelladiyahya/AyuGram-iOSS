@@ -94,7 +94,7 @@ func ayuGramRestoreNotifiedMessages(transaction: Transaction, globalIds: [Int32]
 /// messages exactly like deletions the app receives.
 public func _internal_ayuGramDeleteNotifiedMessages(transaction: Transaction, mediaBox: MediaBox, ids: [MessageId]) {
     ayuGramRestoreNotifiedMessages(transaction: transaction, ids: ids)
-    ayuGramDeleteRemoteMessages(transaction: transaction, mediaBox: mediaBox, ids: ids)
+    ayuGramDeleteRemoteMessages(transaction: transaction, mediaBox: mediaBox, ids: ids, alerts: true)
 }
 
 /// A message the push relay saw in a notification and then saw deleted.

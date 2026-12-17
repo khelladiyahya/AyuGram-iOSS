@@ -33,6 +33,7 @@ source = "\n".join([
     "}",
     section("AyuGramSending.swift", "public struct AyuSendingRule:", "public struct AyuSendingEntity:"),
     (sources / "AyuGramPersonalization.swift").read_text(),
+    (sources / "AyuGramNotificationRules.swift").read_text(),
     (sources / "AyuGramSettingsBackup.swift").read_text(),
 ]).replace("FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first", "Optional(support)") \
   .replace("FileManager.default.temporaryDirectory", "sandbox") \

@@ -20,6 +20,10 @@ public struct ChatToolbarView: View {
     
     var onClearFormatting: () -> Void
     
+    var onTranslate: (() -> Void)?
+    var onTranslateLanguage: (() -> Void)?
+    var showFormatting: Bool
+    
     public init(
         onQuote: @escaping () -> Void,
         onSpoiler: @escaping () -> Void,
@@ -33,7 +37,10 @@ public struct ChatToolbarView: View {
         onCode: @escaping () -> Void,
         onNewLine: @escaping () -> Void,
         showNewLine: Binding<Bool>,
-        onClearFormatting: @escaping () -> Void
+        onClearFormatting: @escaping () -> Void,
+        onTranslate: (() -> Void)? = nil,
+        onTranslateLanguage: (() -> Void)? = nil,
+        showFormatting: Bool = true
     ) {
         self.onQuote = onQuote
         self.onSpoiler = onSpoiler
@@ -48,6 +55,9 @@ public struct ChatToolbarView: View {
         self.onNewLine = onNewLine
         self._showNewLine = showNewLine
         self.onClearFormatting = onClearFormatting
+        self.onTranslate = onTranslate
+        self.onTranslateLanguage = onTranslateLanguage
+        self.showFormatting = showFormatting
     }
     
     public func setShowNewLine(_ value: Bool) {
@@ -57,6 +67,10 @@ public struct ChatToolbarView: View {
     public var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 12) {
+                if let onTranslate {
+                    AyuTranslateToolbarButton(onTap: onTranslate, onLongPress: onTranslateLanguage)
+                }
+                if showFormatting {
                 if showNewLine {
                     Button(action: onNewLine) {
                         Image(systemName: "return")
@@ -134,6 +148,7 @@ public struct ChatToolbarView: View {
                     Image(systemName: "chevron.left.forwardslash.chevron.right")
                 }
                 .buttonStyle(ToolbarButtonStyle())
+                }
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 8)
@@ -214,5 +229,24 @@ struct ToolbarButtonStyle: ButtonStyle {
             )
             .scaleEffect(configuration.isPressed ? 0.95 : 1)
             .animation(nil, value: configuration.isPressed)
+    }
+}
+
+private struct AyuTranslateToolbarButton: View {
+    let onTap: () -> Void
+    let onLongPress: (() -> Void)?
+
+    var body: some View {
+        Image(systemName: "globe")
+            .foregroundColor(.accentColor)
+            .frame(width: 39, height: 39)
+            .contentShape(Circle())
+            .background(Glass())
+            .onTapGesture {
+                onTap()
+            }
+            .onLongPressGesture(minimumDuration: 0.4) {
+                onLongPress?()
+            }
     }
 }

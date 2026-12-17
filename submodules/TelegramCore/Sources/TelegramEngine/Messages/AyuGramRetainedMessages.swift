@@ -41,9 +41,10 @@ func ayuGramLogDeletion(transaction: Transaction, source: String, ids: [MessageI
     }
 }
 
-func ayuGramDeleteRemoteMessages(transaction: Transaction, mediaBox: MediaBox, ids: [MessageId], manualAddMessageThreadStatsDifference: ((MessageThreadKey, Int, Int) -> Void)? = nil) {
+func ayuGramDeleteRemoteMessages(transaction: Transaction, mediaBox: MediaBox, ids: [MessageId], alerts: Bool = false, manualAddMessageThreadStatsDifference: ((MessageThreadKey, Int, Int) -> Void)? = nil) {
     let ids = ids.filter { transaction.getMessage($0)?.ayuHistory?.deletedAt == nil }
     guard !ids.isEmpty else { return }
+    let pendingAlerts = alerts ? ayuGramDeletionAlerts(transaction: transaction, ids: ids) : []
     let recorded = ayuGramRecordHistory(transaction: transaction, mediaBox: mediaBox, ids: ids, event: "deleted")
     var retained: [StoreMessage] = []
     // Every chat keeps its deleted messages; only the selected chats are also listed in Message history.
@@ -67,16 +68,22 @@ func ayuGramDeleteRemoteMessages(transaction: Transaction, mediaBox: MediaBox, i
         }
         return nil
     }))
-    ayuGramFlagDeletedChats(transaction: transaction, retained: retained.compactMap { message -> MessageId? in
+    let deletedChats = ayuGramFlagDeletedChats(transaction: transaction, retained: retained.compactMap { message -> MessageId? in
         if case let .Id(id) = message.id {
             return id
         }
         return nil
     })
+    if !pendingAlerts.isEmpty {
+        ayuGramEmitMessageAlerts(mediaBox: mediaBox, alerts: ayuGramFinishDeletionAlerts(pendingAlerts, deletedChats: deletedChats))
+    }
 }
 
-func ayuGramRecordEdit(transaction: Transaction, mediaBox: MediaBox, id: MessageId, updated: StoreMessage) -> AyuHistoryMessageAttribute? {
+func ayuGramRecordEdit(transaction: Transaction, mediaBox: MediaBox, id: MessageId, updated: StoreMessage, alerts: Bool = false) -> AyuHistoryMessageAttribute? {
     guard let previous = transaction.getMessage(id), previous.ayuHistory?.deletedAt == nil else { return nil }
+    if alerts, let alert = ayuGramEditAlert(transaction: transaction, previous: previous, updated: updated) {
+        ayuGramEmitMessageAlerts(mediaBox: mediaBox, alerts: [alert])
+    }
     // Reactions, view counters and refreshed file references also arrive as
     // edit updates; only a changed text or a replaced photo/file is an edit.
     let changed = previous.text != updated.text || ayuGramRichText(previous.attributes, full: false) != ayuGramRichText(updated.attributes, full: false) || ayuGramEditableMediaIds(previous.media) != ayuGramEditableMediaIds(updated.media)

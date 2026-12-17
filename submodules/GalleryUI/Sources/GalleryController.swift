@@ -841,7 +841,7 @@ public class GalleryController: ViewController, StandalonePresentableController,
         self.fromPlayingVideo = fromPlayingVideo
         self.landscape = landscape
         self.timecode = timecode
-        self.playbackRate = playbackRate
+        self.playbackRate = playbackRate ?? (AyuGramSettings.shared.extra.rememberPlaybackSpeed ? (UserDefaults.standard.object(forKey: "ayuGram.videoPlaybackRate") as? Double) : nil)
         self.generateStoreAfterDownload = generateStoreAfterDownload ?? { [weak context] message, file -> (() -> Void)? in
             return {
                 guard let context else {
@@ -2055,6 +2055,9 @@ public class GalleryController: ViewController, StandalonePresentableController,
 
     func updateSharedPlaybackRate(_ playbackRate: Double?) {
         self.playbackRate = playbackRate
+        if AyuGramSettings.shared.extra.rememberPlaybackSpeed {
+            UserDefaults.standard.set(playbackRate ?? 1.0, forKey: "ayuGram.videoPlaybackRate")
+        }
 
         self.galleryNode.pager.forEachItemNode { itemNode in
             if let itemNode = itemNode as? UniversalVideoGalleryItemNode {

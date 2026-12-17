@@ -252,6 +252,8 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
     @objc var window: UIWindow?
     var nativeWindow: (UIWindow & WindowHost)?
     var mainWindow: Window1!
+    private let ayuSwitcherBlur = AyuGramSwitcherBlur()
+    private var ayuAccentPerAccount: AyuGramAccentPerAccount?
     private var statusBarHost: ApplicationStatusBarHost?
     private var dataImportSplash: LegacyDataImportSplash?
     private var memoryUsageOverlayView: UILabel?
@@ -375,6 +377,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         AyuGramDisplayHooks.install()
+        AyuGramHaptics.install()
         AyuLegacyUILaunch.prime(countsAsUserLaunch: application.applicationState != .background)
         AyuAndroidUILaunch.prime(countsAsUserLaunch: application.applicationState != .background)
         AyuGramFrameRateCap.install()
@@ -1318,6 +1321,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
             }
             
             presentationDataPromise.set(sharedContext.presentationData)
+            self.ayuAccentPerAccount = AyuGramAccentPerAccount(sharedContext: sharedContext)
             #if targetEnvironment(simulator)
             if CommandLine.arguments.contains("--context-menu-morph-gallery") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
@@ -2382,6 +2386,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
     }
 
     func handleWillResignActive() {
+        self.ayuSwitcherBlur.show(in: self.window)
         self.isActiveValue = false
         self.isActivePromise.set(false)
         self.clearNotificationsManager?.commitNow()
@@ -2501,6 +2506,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
     }
 
     func handleDidBecomeActive() {
+        self.ayuSwitcherBlur.hide()
         self.isInForegroundValue = true
         self.isInForegroundPromise.set(true)
         self.isActiveValue = true

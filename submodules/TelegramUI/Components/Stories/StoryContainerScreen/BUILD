@@ -4,7 +4,8 @@ load("@build_bazel_rules_apple//apple/testing/default_runner:ios_test_runner.bzl
 
 sgdeps = [
     "//Swiftgram/SGStrings:SGStrings",
-    "//Swiftgram/SGSimpleSettings:SGSimpleSettings"
+    "//Swiftgram/SGSimpleSettings:SGSimpleSettings",
+    "//submodules/TelegramUI/Components/Chat/AyuGramVoiceEffects:AyuGramVoiceEffects"
 ]
 
 swift_library(

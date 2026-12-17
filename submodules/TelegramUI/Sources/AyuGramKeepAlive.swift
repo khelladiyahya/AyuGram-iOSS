@@ -489,6 +489,7 @@ final class AyuGramBackgroundNotifier {
     private var accountIds = Set<AccountRecordId>()
     private let readDisposables = DisposableDict<AccountRecordId>()
     private let soundDisposables = DisposableDict<AccountRecordId>()
+    private let alertDisposables = DisposableDict<AccountRecordId>()
     private var accounts: [AccountRecordId: Account] = [:]
     private var seenGroups = Set<String>()
     private var seenGroupOrder: [String] = []
@@ -505,6 +506,7 @@ final class AyuGramBackgroundNotifier {
         self.disposables.dispose()
         self.readDisposables.dispose()
         self.soundDisposables.dispose()
+        self.alertDisposables.dispose()
     }
 
     private static var usesBark: Bool {
@@ -551,6 +553,7 @@ final class AyuGramBackgroundNotifier {
             self.disposables.set(nil, forKey: id)
             self.readDisposables.set(nil, forKey: id)
             self.soundDisposables.set(nil, forKey: id)
+            self.alertDisposables.set(nil, forKey: id)
             self.accounts[id] = nil
             self.pending[id] = nil
         }
@@ -560,6 +563,14 @@ final class AyuGramBackgroundNotifier {
         for (id, account) in accounts where !self.accountIds.contains(id) {
             let accountPeerId = account.peerId
             self.soundDisposables.set(AyuGramNotificationSound.prepareSelectedSounds(account: account), forKey: id)
+            self.alertDisposables.set((TelegramEngine(account: account).messages.ayuGramMessageAlerts()
+            |> deliverOnMainQueue).startStrict(next: { [weak self, weak account] alerts in
+                guard let self, let account, AyuGramBackgroundNotifier.isEnabled, self.allows(accountId: id) else {
+                    return
+                }
+                let lockedText = AyuGramBackgroundNotifier.hasPasscode(account: account) ? (self.presentationData()?.strings.PUSH_LOCKED_MESSAGE("").string ?? "") : nil
+                AyuGramNotificationRules.post(alerts, accountId: id.int64, lockedText: lockedText)
+            }), forKey: id)
             self.disposables.set((account.stateManager.notificationMessagesWithSound
             |> deliverOnMainQueue).startStrict(next: { [weak self, weak account] list in
                 guard let self, let account, self.allows(accountId: id) else {
@@ -599,6 +610,14 @@ final class AyuGramBackgroundNotifier {
             }), forKey: id)
         }
         self.accountIds = ids
+    }
+
+    private static func hasPasscode(account: Account) -> Bool {
+        let rootPath = URL(fileURLWithPath: account.basePath).deletingLastPathComponent().path
+        guard let data = try? Data(contentsOf: URL(fileURLWithPath: rootPath + "/lockState.json")), let state = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return false
+        }
+        return (state["isManuallyLocked"] as? Bool) == true || state["autolockTimeout"] is NSNumber
     }
 
     private static func picture(in message: EngineMessage) -> TelegramMediaImage? {
@@ -645,6 +664,11 @@ final class AyuGramBackgroundNotifier {
             if let action = media as? TelegramMediaAction, case .messageAutoremoveTimeoutUpdated = action.action {
                 return
             }
+        }
+        let ayuIsPersonal = message.attributes.contains(where: { ($0 as? NotificationInfoMessageAttribute)?.flags.contains(.personal) == true })
+        let ayuVerdict = AyuGramNotificationRules.current.keywordVerdict(text: message.text, isMentionOrReply: ayuIsPersonal)
+        if ayuVerdict == .hide {
+            return
         }
         let strings = presentationData.strings
         let order = presentationData.nameDisplayOrder
@@ -740,7 +764,10 @@ final class AyuGramBackgroundNotifier {
             guard let self, let current, canDeliver() else { return }
             let preview = displayContents && self.allowsPreview && current.displayContents && current.version == message.stableVersion
             let includePicture = preview && current.picture != nil && current.picture?.stableVersion == pictureMessage?.stableVersion
-            content.sound = current.audible ? sound.notificationSound : nil
+            content.sound = current.audible && ayuVerdict == .pass && !AyuGramNotificationRules.current.isQuiet() ? sound.notificationSound : nil
+            if ayuVerdict == .quiet, #available(iOS 15.0, *) {
+                content.interruptionLevel = .passive
+            }
             if !preview {
                 redact()
             } else if includePicture, picture == nil, let missingPictureId {

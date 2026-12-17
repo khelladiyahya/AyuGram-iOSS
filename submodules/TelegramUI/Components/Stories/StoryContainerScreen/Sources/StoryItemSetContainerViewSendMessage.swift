@@ -59,6 +59,7 @@ import AlertComponent
 import ShareController
 import UrlWhitelist
 import ChatMediaSend
+import AyuGramVoiceEffects
 
 private var ObjCKey_DeinitWatcher: Int?
 
@@ -1188,7 +1189,7 @@ final class StoryItemSetContainerSendMessage: @unchecked(Sendable) {
                 }
             } else {
                 if let audioRecorderValue = self.audioRecorderValue {
-                    let _ = (audioRecorderValue.takenRecordedData()
+                    let _ = (AyuGramVoiceEffects.apply(audioRecorderValue.takenRecordedData())
                     |> deliverOnMainQueue).start(next: { [weak self, weak view] data in
                         guard let self, let view, let component = view.component else {
                             return
@@ -1248,7 +1249,7 @@ final class StoryItemSetContainerSendMessage: @unchecked(Sendable) {
 
     func stopMediaRecording(view: StoryItemSetContainerComponent.View) {
         if let audioRecorderValue = self.audioRecorderValue {
-            let _ = (audioRecorderValue.takenRecordedData() |> deliverOnMainQueue).start(next: { [weak self, weak view] data in
+            let _ = (AyuGramVoiceEffects.apply(audioRecorderValue.takenRecordedData()) |> deliverOnMainQueue).start(next: { [weak self, weak view] data in
                 guard let self, let view, let component = view.component else {
                     return
                 }
