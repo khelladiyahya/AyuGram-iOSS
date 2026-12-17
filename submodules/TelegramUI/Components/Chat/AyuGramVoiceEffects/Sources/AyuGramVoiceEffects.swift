@@ -232,8 +232,10 @@ public enum AyuGramVoiceEffects {
         if !writer.writeFrame(nil, frameByteCount: 0) {
             return nil
         }
-        let data = dataItem.data()
-        return data.isEmpty ? nil : data
+        guard let data = dataItem.data(), !data.isEmpty else {
+            return nil
+        }
+        return data
     }
 
     private static func makeWaveform(_ samples: [Float]) -> Data? {
