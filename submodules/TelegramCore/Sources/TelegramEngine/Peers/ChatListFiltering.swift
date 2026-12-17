@@ -392,7 +392,7 @@ extension ChatListFilter {
             let disableTitleAnimations = (flags & (1 << 28)) != 0
             self = .filter(
                 id: id,
-                title: ChatFolderTitle(text: titleText, entities: titleEntities, enableAnimations: !disableTitleAnimations),
+                title: ayuRestoredFolderTitle(id: id, title: ChatFolderTitle(text: titleText, entities: titleEntities, enableAnimations: !disableTitleAnimations)),
                 emoticon: emoticon,
                 data: ChatListFilterData(
                     isShared: false,
@@ -462,7 +462,7 @@ extension ChatListFilter {
 
             self = .filter(
                 id: id,
-                title: ChatFolderTitle(text: titleText, entities: titleEntities, enableAnimations: !disableTitleAnimations),
+                title: ayuRestoredFolderTitle(id: id, title: ChatFolderTitle(text: titleText, entities: titleEntities, enableAnimations: !disableTitleAnimations)),
                 emoticon: emoticon,
                 data: ChatListFilterData(
                     isShared: true,
@@ -522,6 +522,7 @@ extension ChatListFilter {
         case .allChats:
             return nil
         case let .filter(id, title, emoticon, data):
+            ayuRememberFolderTitle(id: id, title: title)
             if data.isShared {
                 var flags: Int32 = 0
                 if emoticon != nil {
@@ -575,6 +576,57 @@ extension ChatListFilter {
             }
         }
     }
+}
+
+private struct AyuFolderTitleRecord: Codable {
+    var text: String
+    var entities: [MessageTextEntity]
+}
+
+private func ayuHasCustomEmoji(_ entities: [MessageTextEntity]) -> Bool {
+    return entities.contains(where: { entity in
+        if case .CustomEmoji = entity.type {
+            return true
+        }
+        return false
+    })
+}
+
+private func ayuFolderTitleRecords(id: Int32) -> [AyuFolderTitleRecord] {
+    guard let data = AyuGramSettings.shared.folderTitleData(id: id) else {
+        return []
+    }
+    return (try? JSONDecoder().decode([AyuFolderTitleRecord].self, from: data)) ?? []
+}
+
+private func ayuRememberFolderTitle(id: Int32, title: ChatFolderTitle) {
+    let hasCustomEmoji = ayuHasCustomEmoji(title.entities)
+    var records = ayuFolderTitleRecords(id: id)
+    let previousCount = records.count
+    records.removeAll(where: { $0.text == title.text })
+    if !hasCustomEmoji && records.count == previousCount {
+        return
+    }
+    if hasCustomEmoji {
+        records.append(AyuFolderTitleRecord(text: title.text, entities: title.entities))
+    }
+    if records.count > 8 {
+        records.removeFirst(records.count - 8)
+    }
+    AyuGramSettings.shared.setFolderTitleData(id: id, data: records.isEmpty ? nil : (try? JSONEncoder().encode(records)))
+}
+
+private func ayuRestoredFolderTitle(id: Int32, title: ChatFolderTitle) -> ChatFolderTitle {
+    guard AyuGramSettings.shared.client.localPremium else {
+        return title
+    }
+    if ayuHasCustomEmoji(title.entities) {
+        return title
+    }
+    guard let record = ayuFolderTitleRecords(id: id).last(where: { $0.text == title.text }) else {
+        return title
+    }
+    return ChatFolderTitle(text: title.text, entities: record.entities, enableAnimations: title.enableAnimations)
 }
 
 public enum RequestUpdateChatListFilterError {

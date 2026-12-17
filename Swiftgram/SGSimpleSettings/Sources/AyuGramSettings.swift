@@ -392,6 +392,21 @@ public extension AyuGramSettings {
     }
 }
 
+public extension AyuGramSettings {
+    func folderTitleData(id: Int32) -> Data? {
+        lock.lock()
+        defer { lock.unlock() }
+        return defaults.data(forKey: "swiftgram.ayuGram.folderTitle.v1.\(id)")
+    }
+    func setFolderTitleData(id: Int32, data: Data?) {
+        lock.lock()
+        let key = "swiftgram.ayuGram.folderTitle.v1.\(id)"
+        if let data { defaults.set(data, forKey: key) }
+        else { defaults.removeObject(forKey: key) }
+        lock.unlock()
+    }
+}
+
 /// Options added after the original privacy/client snapshots. Decoding keeps
 /// defaults for missing keys, so future fields never reset stored choices.
 public struct AyuGramExtraSettings: Codable, Equatable {
