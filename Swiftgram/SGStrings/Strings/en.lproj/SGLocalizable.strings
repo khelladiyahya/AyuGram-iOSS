@@ -1402,11 +1402,11 @@
 "Ayu.ChatListV2" = "New Chat List";
 "Ayu.ChatListV2Info" = "Telegram 13.5 chat list. AyuGram assistant, Ghost Mode button and hidden stories work only in the classic list. Applies after restart.";
 "Ayu.GlassOpacity" = "Interface glass opacity";
-"Ayu.GlassOpacityInfo" = "Liquid Glass of tab bar, navigation, buttons, panels and the input field. 50% is the standard look, 5% is almost invisible glass, 100% is dense like plastic. Hold the slider to type a value.";
+"Ayu.GlassOpacityInfo" = "Liquid Glass of tab bar, navigation, buttons, panels and the input field. 50%% is the standard look, 5%% is almost invisible glass, 100%% is dense like plastic. Hold the slider to type a value.";
 "Ayu.GlassPreview.Caption" = "Preview";
 "Ayu.GlassPreview.Text1" = "Look at the stripes under the top bar 👀";
 "Ayu.GlassPreview.Text2" = "Move the slider and watch the glass";
-"Ayu.GlassPreview.Text3" = "5% is clear, 100% is solid";
+"Ayu.GlassPreview.Text3" = "5%% is clear, 100%% is solid";
 "Ayu.GlassPreview.Text4" = "ok 👍";
 "Ayu.LyricsRomanization" = "Lyrics romanization";
 "Ayu.LyricsRomanizationInfo" = "Japanese, Chinese and Korean lyrics show how to read them in Latin letters under each line";

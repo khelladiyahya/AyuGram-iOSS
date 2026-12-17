@@ -86,8 +86,6 @@ private final class AyuGramGlassPreviewNode: ListViewItemNode {
     private let screen = UIView()
     private let wallpaper = CAGradientLayer()
     private let pattern = CAShapeLayer()
-    private let photo = CAGradientLayer()
-    private let photoLabel = UILabel()
     private let bubbles: [AyuGramGlassPreviewBubble] = [
         AyuGramGlassPreviewBubble(outgoing: false),
         AyuGramGlassPreviewBubble(outgoing: true),
@@ -128,15 +126,6 @@ private final class AyuGramGlassPreviewNode: ListViewItemNode {
         self.pattern.fillColor = nil
         self.pattern.lineWidth = 6
         self.screen.layer.addSublayer(self.pattern)
-        self.photo.startPoint = CGPoint(x: 0.0, y: 0.0)
-        self.photo.endPoint = CGPoint(x: 1.0, y: 1.0)
-        self.photo.cornerRadius = 17
-        self.photo.cornerCurve = .continuous
-        self.screen.layer.addSublayer(self.photo)
-        self.photoLabel.font = ayuUIFont(40)
-        self.photoLabel.textAlignment = .center
-        self.photoLabel.text = "🌅"
-        self.screen.addSubview(self.photoLabel)
         for bubble in self.bubbles {
             self.screen.addSubview(bubble)
         }
@@ -206,7 +195,25 @@ private final class AyuGramGlassPreviewNode: ListViewItemNode {
         let width = max(200, params.width - params.leftInset - params.rightInset - 32)
         let screenInset: CGFloat = 10
         let screenWidth = width - screenInset * 2
-        let screenHeight: CGFloat = 292
+        let side: CGFloat = 44
+        let barInset: CGFloat = 10
+        let bubbleGap: CGFloat = 6
+        let contentTop = barInset + side + 10
+        let contentBottomInset = barInset + side + 10
+
+        let bubbleWidth = min(screenWidth - 20 - 36, 300)
+        let texts: [(String, String)] = [
+            (i18n("Ayu.GlassPreview.Text1", locale), "21:14"),
+            (i18n("Ayu.GlassPreview.Text2", locale), "21:15"),
+            (i18n("Ayu.GlassPreview.Text3", locale), "21:17"),
+            (i18n("Ayu.GlassPreview.Text4", locale), "21:18")
+        ]
+        var bubbleSizes: [CGSize] = []
+        for (index, bubble) in self.bubbles.enumerated() {
+            bubbleSizes.append(bubble.apply(text: texts[index].0, time: texts[index].1, theme: theme, maxWidth: bubbleWidth))
+        }
+        let contentHeight = bubbleSizes.reduce(0.0) { $0 + $1.height } + bubbleGap * CGFloat(max(0, bubbleSizes.count - 1))
+        let screenHeight = max(260, ceil(contentTop + contentHeight + contentBottomInset))
         let cardHeight = screenInset + screenHeight + 34
 
         self.card.frame = CGRect(x: params.leftInset + 16, y: 12, width: width, height: cardHeight)
@@ -229,40 +236,24 @@ private final class AyuGramGlassPreviewNode: ListViewItemNode {
         self.pattern.path = stripes.cgPath
         CATransaction.commit()
 
-        let bubbleWidth = min(screenWidth * 0.78, 300)
-        let texts: [(String, String)] = [
-            (i18n("Ayu.GlassPreview.Text1", locale), "21:14"),
-            (i18n("Ayu.GlassPreview.Text2", locale), "21:15"),
-            (i18n("Ayu.GlassPreview.Text3", locale), "21:17"),
-            (i18n("Ayu.GlassPreview.Text4", locale), "21:18")
-        ]
-        let firstSize = self.bubbles[0].apply(text: texts[0].0, time: texts[0].1, theme: theme, maxWidth: bubbleWidth)
-        self.bubbles[0].frame = CGRect(origin: CGPoint(x: 10, y: 22), size: firstSize)
-        let photoFrame = CGRect(x: screenWidth - 10 - min(190, screenWidth * 0.55), y: self.bubbles[0].frame.maxY + 8, width: min(190, screenWidth * 0.55), height: 96)
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        self.photo.frame = photoFrame
-        self.photo.colors = [UIColor(red: 1.0, green: 0.62, blue: 0.3, alpha: 1.0).cgColor, UIColor(red: 0.95, green: 0.3, blue: 0.5, alpha: 1.0).cgColor, UIColor(red: 0.35, green: 0.3, blue: 0.85, alpha: 1.0).cgColor]
-        CATransaction.commit()
-        self.photoLabel.frame = photoFrame
-        let secondSize = self.bubbles[1].apply(text: texts[1].0, time: texts[1].1, theme: theme, maxWidth: bubbleWidth)
-        self.bubbles[1].frame = CGRect(origin: CGPoint(x: screenWidth - 10 - secondSize.width, y: photoFrame.maxY + 8), size: secondSize)
-        let fourthSize = self.bubbles[3].apply(text: texts[3].0, time: texts[3].1, theme: theme, maxWidth: bubbleWidth)
-        self.bubbles[3].frame = CGRect(origin: CGPoint(x: screenWidth - 10 - fourthSize.width, y: screenHeight - fourthSize.height - 6), size: fourthSize)
-        let thirdSize = self.bubbles[2].apply(text: texts[2].0, time: texts[2].1, theme: theme, maxWidth: bubbleWidth)
-        self.bubbles[2].frame = CGRect(origin: CGPoint(x: 10, y: self.bubbles[3].frame.minY - thirdSize.height - 8), size: thirdSize)
+        var bubbleY = screenHeight - contentBottomInset - contentHeight
+        for (index, bubble) in self.bubbles.enumerated() {
+            let size = bubbleSizes[index]
+            let bubbleX = bubble.outgoing ? screenWidth - 10 - size.width : 10
+            bubble.frame = CGRect(origin: CGPoint(x: bubbleX, y: floor(bubbleY)), size: size)
+            bubbleY += size.height + bubbleGap
+        }
 
         let transition: ComponentTransition = .immediate
-        let side: CGFloat = 44
         let symbol = UIImage.SymbolConfiguration(pointSize: 17, weight: .semibold)
 
-        let backFrame = CGRect(x: 10, y: 10, width: side, height: side)
+        let backFrame = CGRect(x: 10, y: barInset, width: side, height: side)
         self.backGlass.frame = backFrame
         self.backGlass.update(size: backFrame.size, cornerRadius: side * 0.5, isDark: dark, tintColor: .init(kind: .panel), isInteractive: false, transition: transition)
         self.backIcon.image = UIImage(systemName: "chevron.left", withConfiguration: symbol)?.withTintColor(primary, renderingMode: .alwaysOriginal)
         self.backIcon.frame = CGRect(origin: CGPoint(), size: backFrame.size)
 
-        let avatarFrame = CGRect(x: screenWidth - 10 - side, y: 10, width: side, height: side)
+        let avatarFrame = CGRect(x: screenWidth - 10 - side, y: barInset, width: side, height: side)
         self.avatarGlass.frame = avatarFrame
         self.avatarGlass.update(size: avatarFrame.size, cornerRadius: side * 0.5, isDark: dark, tintColor: .init(kind: .panel), isInteractive: false, transition: transition)
         self.avatarView.frame = CGRect(x: 4, y: 4, width: side - 8, height: side - 8)
@@ -277,13 +268,13 @@ private final class AyuGramGlassPreviewNode: ListViewItemNode {
         self.statusLabel.text = strings.Presence_online
         self.statusLabel.textColor = accent
         let titleWidth = min(screenWidth - (side + 20) * 2, max(110, ceil(self.titleLabel.sizeThatFits(CGSize(width: 300, height: 20)).width) + 36))
-        let titleFrame = CGRect(x: floor((screenWidth - titleWidth) * 0.5), y: 10, width: titleWidth, height: side)
+        let titleFrame = CGRect(x: floor((screenWidth - titleWidth) * 0.5), y: barInset, width: titleWidth, height: side)
         self.titleGlass.frame = titleFrame
         self.titleGlass.update(size: titleFrame.size, cornerRadius: side * 0.5, isDark: dark, tintColor: .init(kind: .panel), isInteractive: false, transition: transition)
         self.titleLabel.frame = CGRect(x: 8, y: 5, width: titleWidth - 16, height: 19)
         self.statusLabel.frame = CGRect(x: 8, y: 24, width: titleWidth - 16, height: 14)
 
-        let bottomY = screenHeight - 10 - side
+        let bottomY = screenHeight - barInset - side
         let attachFrame = CGRect(x: 10, y: bottomY, width: side, height: side)
         self.attachGlass.frame = attachFrame
         self.attachGlass.update(size: attachFrame.size, cornerRadius: side * 0.5, isDark: dark, tintColor: .init(kind: .panel), isInteractive: false, transition: transition)
