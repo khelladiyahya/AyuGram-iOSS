@@ -15,7 +15,7 @@ private enum AyuVideoSection: Int32 {
 }
 
 private enum AyuVideoToggle: Equatable {
-    case roundFromGallery, roundHEVC, bestQuality, highBitrate
+    case roundFromGallery, bestQuality, highBitrate
 }
 
 private enum AyuVideoPicker: Equatable {
@@ -130,7 +130,6 @@ private func ayuVideoEntries(data: PresentationData, video: AyuGramVideoSettings
     entries.append(.picker(id: 20, section: .round, key: .roundQuality, symbol: "circle.circle.fill", color: AyuGramRowColor.purple, title: s("Ayu.Video.RoundQuality"), label: ayuVideoQualityTitle(video.roundQualityIndex, locale: locale)))
     entries.append(.picker(id: 30, section: .round, key: .roundFrameRate, symbol: "speedometer", color: AyuGramRowColor.orange, title: s("Ayu.Video.RoundFrameRate"), label: ayuVideoFrameRateTitle(Int32(video.roundFps))))
     entries.append(.picker(id: 32, section: .round, key: .roundBitrate, symbol: "gauge", color: AyuGramRowColor.red, title: s("Ayu.Video.RoundBitrate"), label: ayuVideoBitrateTitle(video.roundBitrateOverride == nil ? 0 : video.roundBitrateKbps, locale: locale)))
-    entries.append(.toggle(id: 34, section: .round, key: .roundHEVC, symbol: "cpu", color: AyuGramRowColor.indigo, title: s("Ayu.Video.RoundHEVC"), subtitle: s("Ayu.Video.RoundHEVCInfo"), value: video.roundHEVC))
     entries.append(.footer(id: 50, section: .round, text: s("Ayu.Video.RoundFooter")))
 
     entries.append(.header(id: 100, section: .video, text: s("Ayu.Video.VideoSection")))
@@ -156,8 +155,6 @@ public func ayuGramVideoSettingsController(context: AccountContext) -> ViewContr
             switch key {
             case .roundFromGallery:
                 video.roundFromGallery = value
-            case .roundHEVC:
-                video.roundHEVC = value
             case .bestQuality:
                 video.videoBestQuality = value
                 if value {

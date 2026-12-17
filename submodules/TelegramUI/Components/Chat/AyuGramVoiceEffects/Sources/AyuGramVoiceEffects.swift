@@ -155,7 +155,7 @@ public enum AyuGramVoiceEffects {
             output = shifted
         }
         if settings.hasEqualizer {
-            applyEqualizer(&output, bass: Float(settings.bass), mid: Float(settings.mid), treble: Float(settings.treble))
+            applyEqualizer(&output, bands: settings.bands)
         }
         if settings.robot {
             applyRobot(&output)
@@ -430,17 +430,22 @@ public enum AyuGramVoiceEffects {
         }
     }
 
-    private static func applyEqualizer(_ samples: inout [Float], bass: Float, mid: Float, treble: Float) {
-        if bass != 0.0 {
-            var filter = Biquad.lowShelf(frequency: 160.0, gain: Double(bass), sampleRate: sampleRate)
-            filter.process(&samples)
-        }
-        if mid != 0.0 {
-            var filter = Biquad.peaking(frequency: 1200.0, q: 0.9, gain: Double(mid), sampleRate: sampleRate)
-            filter.process(&samples)
-        }
-        if treble != 0.0 {
-            var filter = Biquad.highShelf(frequency: 5000.0, gain: Double(treble), sampleRate: sampleRate)
+    private static func applyEqualizer(_ samples: inout [Float], bands: [Int32]) {
+        let frequencies = AyuGramVoiceEffectsSettings.bandFrequencies
+        let last = frequencies.count - 1
+        for index in 0 ... last {
+            let gain = index < bands.count ? Double(AyuGramVoiceEffectsSettings.clampGain(bands[index])) : 0.0
+            if gain == 0.0 {
+                continue
+            }
+            var filter: Biquad
+            if index == 0 {
+                filter = Biquad.lowShelf(frequency: frequencies[index], gain: gain, sampleRate: sampleRate)
+            } else if index == last {
+                filter = Biquad.highShelf(frequency: frequencies[index], gain: gain, sampleRate: sampleRate)
+            } else {
+                filter = Biquad.peaking(frequency: frequencies[index], q: 1.1, gain: gain, sampleRate: sampleRate)
+            }
             filter.process(&samples)
         }
     }
@@ -460,9 +465,36 @@ public enum AyuGramVoiceEffects {
         shaper.process(&samples)
     }
 
+    private static func speechLevel(_ samples: [Float]) -> Float {
+        let window = Int(sampleRate * 0.02)
+        if window <= 0 || samples.count < window {
+            return 0.0
+        }
+        var levels: [Float] = []
+        var offset = 0
+        while offset + window <= samples.count {
+            var sum: Float = 0.0
+            for i in offset ..< offset + window {
+                sum += samples[i] * samples[i]
+            }
+            levels.append(sqrt(sum / Float(window)))
+            offset += window
+        }
+        let loud = levels.filter { $0 > 0.01 }.sorted()
+        if loud.isEmpty {
+            return 0.0
+        }
+        return loud[loud.count / 2]
+    }
+
     private static func applyBleep(_ samples: inout [Float], ranges: [Range<Double>]) {
-        let fade = Int(sampleRate * 0.006)
-        let tone = 2.0 * Float.pi * 1000.0 / Float(sampleRate)
+        let fade = Int(sampleRate * 0.035)
+        let level = speechLevel(samples)
+        let amplitude = max(0.035, min(0.12, level * 0.75 * Float(2.0).squareRoot()))
+        let base = 2.0 * Float.pi * 620.0 / Float(sampleRate)
+        let overtone = 2.0 * Float.pi * 1240.0 / Float(sampleRate)
+        var smoothed: Float = 0.0
+        let smoothing: Float = 0.35
         for range in ranges {
             let start = max(0, Int(range.lowerBound * sampleRate))
             let end = min(samples.count, Int(range.upperBound * sampleRate))
@@ -470,18 +502,21 @@ public enum AyuGramVoiceEffects {
                 continue
             }
             let length = end - start
+            let ramp = min(fade, length / 2)
             for i in start ..< end {
                 let position = i - start
                 var mix: Float = 1.0
-                if fade > 0 {
-                    if position < fade {
-                        mix = Float(position) / Float(fade)
-                    } else if length - position < fade {
-                        mix = Float(length - position) / Float(fade)
+                if ramp > 0 {
+                    if position < ramp {
+                        mix = 0.5 - 0.5 * cos(Float.pi * Float(position) / Float(ramp))
+                    } else if length - position <= ramp {
+                        mix = 0.5 - 0.5 * cos(Float.pi * Float(length - position) / Float(ramp))
                     }
                 }
-                let beep = sin(tone * Float(i)) * 0.32
-                samples[i] = samples[i] * (1.0 - mix) + beep * mix
+                let phase = Float(i - start)
+                let raw = (sin(base * phase) + sin(overtone * phase) * 0.12) * amplitude
+                smoothed += (raw - smoothed) * smoothing
+                samples[i] = samples[i] * (1.0 - mix) + smoothed * mix
             }
         }
     }

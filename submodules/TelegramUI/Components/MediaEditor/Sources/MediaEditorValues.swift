@@ -2075,21 +2075,19 @@ private struct VideoMessageExportSettings {
 
     let dimensions: CGSize
     let bitrateKbps: Int
-    let useHEVC: Bool
 
-    init(sourceSize: CGSize, cropSize: CGSize, rotateSideward: Bool) {
-        // A quality ceiling must never enlarge a legacy recording or a smaller crop.
+    init(sourceSize: CGSize, cropSize: CGSize) {
+        let cropSide = min(cropSize.width, cropSize.height)
         let scale = min(
             1.0,
-            Self.maximumDimension / max(cropSize.width, cropSize.height),
+            Self.maximumDimension / cropSide,
             sourceSize.width / cropSize.width,
             sourceSize.height / cropSize.height
         )
-        self.dimensions = targetSize(
-            cropSize: CGSize(width: cropSize.width * scale, height: cropSize.height * scale),
-            rotateSideward: rotateSideward
-        )
-        let side = max(self.dimensions.width, self.dimensions.height)
+        let blockSize: CGFloat = 16.0
+        let scaledSide = min(Self.maximumDimension, (cropSide * scale + 0.001).rounded(.down))
+        let side = max(blockSize, (scaledSide / blockSize).rounded(.down) * blockSize)
+        self.dimensions = CGSize(width: side, height: side)
         let video = AyuGramSettings.shared.video
         if let bitrateOverride = video.roundBitrateOverride {
             self.bitrateKbps = bitrateOverride / 1000
@@ -2098,7 +2096,6 @@ private struct VideoMessageExportSettings {
         } else {
             self.bitrateKbps = side <= 400.0 ? 1000 : 1200
         }
-        self.useHEVC = video.roundHEVC && hasHEVCHardwareEncoder
     }
 }
 
@@ -2146,7 +2143,6 @@ public func recommendedVideoExportConfiguration(values: MediaEditorValues, durat
     var frameRate = frameRate
     
     var useHEVC = hasHEVCHardwareEncoder
-    var videoMessageUsesHEVC = false
     var useVP9 = false
     if let qualityPreset = values.qualityPreset {
         let sourceSize = values.originalDimensions.cgSize
@@ -2154,10 +2150,9 @@ public func recommendedVideoExportConfiguration(values: MediaEditorValues, durat
         let rotateSideward = values.cropOrientation?.isSideward ?? false
         let resultSize: CGSize
         if qualityPreset == .videoMessage {
-            let settings = VideoMessageExportSettings(sourceSize: sourceSize, cropSize: cropSize, rotateSideward: rotateSideward)
+            let settings = VideoMessageExportSettings(sourceSize: sourceSize, cropSize: cropSize)
             resultSize = settings.dimensions
             videoBitrate = settings.bitrateKbps
-            videoMessageUsesHEVC = settings.useHEVC
         } else {
             let maxSize = CGSize(width: qualityPreset.maximumDimensions, height: qualityPreset.maximumDimensions)
             resultSize = targetSize(cropSize: cropSize.aspectFitted(maxSize), rotateSideward: rotateSideward)
@@ -2178,7 +2173,7 @@ public func recommendedVideoExportConfiguration(values: MediaEditorValues, durat
         audioBitrate = qualityPreset.audioBitrateKbps
         audioNumberOfChannels = qualityPreset.audioChannelsCount
         
-        useHEVC = videoMessageUsesHEVC
+        useHEVC = false
     } else {
         if isAvatar {
             width = 800

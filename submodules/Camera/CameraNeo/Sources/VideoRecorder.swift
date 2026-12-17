@@ -642,14 +642,11 @@ final class VideoRecorder {
         let bitrate = AyuGramRoundVideoQuality.bitrate(side: side, frameRate: self.frameRate)
         let includesFrameRateHints = !AyuGramRoundVideoQuality.isStandard(side: side, frameRate: self.frameRate)
         let colorProperties = RoundVideoFrameProcessor.videoColorProperties(from: firstVideoFrame.source)
-        let codecs: [AVVideoCodecType] = AyuGramRoundVideoQuality.usesHEVC ? [.hevc, .h264] : [.h264]
         var candidates: [[String: Any]] = []
-        for codec in codecs {
-            if includesFrameRateHints {
-                candidates.append(VideoRecorder.videoSettings(codec: codec, width: outputWidth, height: outputHeight, bitrate: bitrate, frameRate: self.frameRate, colorProperties: colorProperties))
-            }
-            candidates.append(VideoRecorder.videoSettings(codec: codec, width: outputWidth, height: outputHeight, bitrate: bitrate, frameRate: nil, colorProperties: colorProperties))
+        if includesFrameRateHints {
+            candidates.append(VideoRecorder.videoSettings(codec: .h264, width: outputWidth, height: outputHeight, bitrate: bitrate, frameRate: self.frameRate, colorProperties: colorProperties))
         }
+        candidates.append(VideoRecorder.videoSettings(codec: .h264, width: outputWidth, height: outputHeight, bitrate: bitrate, frameRate: nil, colorProperties: colorProperties))
         guard let videoSettings = candidates.first(where: { assetWriter.canApply(outputSettings: $0, forMediaType: .video) }) else {
             self.fail()
             return

@@ -26,45 +26,19 @@ private enum AyuVoiceEffectsToggle {
     case preview
 }
 
-private enum AyuVoiceEffectsBand: Int {
-    case bass
-    case mid
-    case treble
-
-    var titleKey: String {
-        switch self {
-        case .bass:
-            return "Ayu.VoiceFx.Bass"
-        case .mid:
-            return "Ayu.VoiceFx.Mid"
-        case .treble:
-            return "Ayu.VoiceFx.Treble"
-        }
-    }
-
-    func value(_ settings: AyuGramVoiceEffectsSettings) -> Int32 {
-        switch self {
-        case .bass:
-            return settings.bass
-        case .mid:
-            return settings.mid
-        case .treble:
-            return settings.treble
-        }
-    }
-}
-
 private final class AyuVoiceEffectsArguments {
     let selectPreset: (AyuGramVoicePreset) -> Void
     let toggle: (AyuVoiceEffectsToggle, Bool) -> Void
-    let band: (AyuVoiceEffectsBand) -> Void
+    let band: (Int, Int32) -> Void
+    let resetBands: () -> Void
     let language: () -> Void
     let words: () -> Void
 
-    init(selectPreset: @escaping (AyuGramVoicePreset) -> Void, toggle: @escaping (AyuVoiceEffectsToggle, Bool) -> Void, band: @escaping (AyuVoiceEffectsBand) -> Void, language: @escaping () -> Void, words: @escaping () -> Void) {
+    init(selectPreset: @escaping (AyuGramVoicePreset) -> Void, toggle: @escaping (AyuVoiceEffectsToggle, Bool) -> Void, band: @escaping (Int, Int32) -> Void, resetBands: @escaping () -> Void, language: @escaping () -> Void, words: @escaping () -> Void) {
         self.selectPreset = selectPreset
         self.toggle = toggle
         self.band = band
+        self.resetBands = resetBands
         self.language = language
         self.words = words
     }
@@ -74,7 +48,7 @@ private enum AyuVoiceEffectsEntry: ItemListNodeEntry {
     case header(id: Int, section: AyuVoiceEffectsSection, text: String)
     case preset(id: Int, preset: AyuGramVoicePreset, title: String, selected: Bool)
     case toggle(id: Int, section: AyuVoiceEffectsSection, key: AyuVoiceEffectsToggle, symbol: String, color: UIColor, title: String, subtitle: String?, value: Bool)
-    case band(id: Int, band: AyuVoiceEffectsBand, title: String, label: String)
+    case bands(id: Int, values: [Int32])
     case action(id: Int, section: AyuVoiceEffectsSection, isLanguage: Bool, title: String, label: String)
     case footer(id: Int, section: AyuVoiceEffectsSection, text: String)
 
@@ -84,14 +58,14 @@ private enum AyuVoiceEffectsEntry: ItemListNodeEntry {
             return section.rawValue
         case .preset:
             return AyuVoiceEffectsSection.voice.rawValue
-        case .band:
+        case .bands:
             return AyuVoiceEffectsSection.equalizer.rawValue
         }
     }
 
     var stableId: Int {
         switch self {
-        case let .header(id, _, _), let .preset(id, _, _, _), let .toggle(id, _, _, _, _, _, _, _), let .band(id, _, _, _), let .action(id, _, _, _, _), let .footer(id, _, _):
+        case let .header(id, _, _), let .preset(id, _, _, _), let .toggle(id, _, _, _, _, _, _, _), let .bands(id, _), let .action(id, _, _, _, _), let .footer(id, _, _):
             return id
         }
     }
@@ -110,9 +84,9 @@ private enum AyuVoiceEffectsEntry: ItemListNodeEntry {
             if case let .toggle(rid, _, _, _, _, rtitle, rsubtitle, rvalue) = rhs {
                 return id == rid && title == rtitle && subtitle == rsubtitle && value == rvalue
             }
-        case let .band(id, _, title, label):
-            if case let .band(rid, _, rtitle, rlabel) = rhs {
-                return id == rid && title == rtitle && label == rlabel
+        case let .bands(id, values):
+            if case let .bands(rid, rvalues) = rhs {
+                return id == rid && values == rvalues
             }
         case let .action(id, _, _, title, label):
             if case let .action(rid, _, _, rtitle, rlabel) = rhs {
@@ -143,9 +117,11 @@ private enum AyuVoiceEffectsEntry: ItemListNodeEntry {
             return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, icon: ayuGramRowIcon(symbol, color: color), title: title, text: subtitle, value: value, maximumNumberOfLines: 0, sectionId: self.section, style: .blocks, updated: { value in
                 arguments.toggle(key, value)
             })
-        case let .band(_, band, title, label):
-            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: title, label: label, sectionId: self.section, style: .blocks, action: {
-                arguments.band(band)
+        case let .bands(_, values):
+            return AyuGramEqualizerItem(data: presentationData, values: values, sectionId: self.section, updated: { index, value in
+                arguments.band(index, value)
+            }, reset: {
+                arguments.resetBands()
             })
         case let .action(_, _, isLanguage, title, label):
             return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: title, label: label, sectionId: self.section, style: .blocks, action: {
@@ -159,13 +135,6 @@ private enum AyuVoiceEffectsEntry: ItemListNodeEntry {
             return ItemListTextItem(presentationData: presentationData, text: .plain(text), sectionId: self.section)
         }
     }
-}
-
-private func ayuVoiceGainLabel(_ value: Int32, locale: String) -> String {
-    if value == 0 {
-        return i18n("Ayu.VoiceFx.Gain.Zero", locale)
-    }
-    return i18n("Ayu.VoiceFx.Gain.Value", locale, (value > 0 ? "+" : "") + "\(value)")
 }
 
 private func ayuVoiceEffectsEntries(data: PresentationData, settings: AyuGramVoiceEffectsSettings) -> [AyuVoiceEffectsEntry] {
@@ -184,9 +153,7 @@ private func ayuVoiceEffectsEntries(data: PresentationData, settings: AyuGramVoi
 
     entries.append(.toggle(id: 30, section: .equalizer, key: .equalizer, symbol: "slider.vertical.3", color: AyuGramRowColor.blue, title: s("Ayu.VoiceFx.Equalizer"), subtitle: s("Ayu.VoiceFx.EqualizerInfo"), value: settings.equalizer))
     if settings.equalizer {
-        for band in [AyuVoiceEffectsBand.bass, .mid, .treble] {
-            entries.append(.band(id: 31 + band.rawValue, band: band, title: s(band.titleKey), label: ayuVoiceGainLabel(band.value(settings), locale: locale)))
-        }
+        entries.append(.bands(id: 31, values: AyuGramVoiceEffectsSettings.normalizedBands(settings.bands)))
     }
 
     entries.append(.toggle(id: 40, section: .bleep, key: .bleep, symbol: "mouth.fill", color: AyuGramRowColor.red, title: s("Ayu.VoiceFx.Bleep"), subtitle: s("Ayu.VoiceFx.BleepInfo"), value: settings.bleep))
@@ -255,32 +222,10 @@ public func ayuGramVoiceEffectsController(context: AccountContext) -> ViewContro
                 }
             }
         }
-    }, band: { band in
-        let data = context.sharedContext.currentPresentationData.with { $0 }
-        let locale = data.strings.baseLanguageCode
-        let current = band.value(AyuGramVoiceEffectsSettings.current)
-        let sheet = ActionSheetController(presentationData: data)
-        var items: [ActionSheetItem] = []
-        for step in AyuGramVoiceEffectsSettings.gainSteps.reversed() {
-            items.append(ActionSheetButtonItem(title: (step == current ? "✓ " : "") + ayuVoiceGainLabel(step, locale: locale), color: .accent, action: { [weak sheet] in
-                sheet?.dismissAnimated()
-                AyuGramVoiceEffectsSettings.update {
-                    switch band {
-                    case .bass:
-                        $0.bass = step
-                    case .mid:
-                        $0.mid = step
-                    case .treble:
-                        $0.treble = step
-                    }
-                }
-            }))
-        }
-        sheet.setItemGroups([
-            ActionSheetItemGroup(items: [ActionSheetTextItem(title: i18n(band.titleKey, locale))] + items),
-            ActionSheetItemGroup(items: [ActionSheetButtonItem(title: data.strings.Common_Cancel, color: .accent, action: { [weak sheet] in sheet?.dismissAnimated() })])
-        ])
-        presentImpl?(sheet)
+    }, band: { index, value in
+        AyuGramVoiceEffectsSettings.update { $0.setBand(index, value) }
+    }, resetBands: {
+        AyuGramVoiceEffectsSettings.update { $0.bands = [Int32](repeating: 0, count: AyuGramVoiceEffectsSettings.bandCount) }
     }, language: {
         let data = context.sharedContext.currentPresentationData.with { $0 }
         let locale = data.strings.baseLanguageCode

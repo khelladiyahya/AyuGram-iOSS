@@ -355,18 +355,13 @@ final class CameraOutput: NSObject {
             orientation = .landscapeRight
             
             let ayuVideo = AyuGramSettings.shared.video
-            let usesHEVC = ayuVideo.roundHEVC && hasHEVCHardwareEncoder
-            var compressionProperties: [String: Any] = [
-                AVVideoAverageBitRateKey: ayuVideo.roundBitrateOverride ?? 1000 * 1000
+            let compressionProperties: [String: Any] = [
+                AVVideoAverageBitRateKey: ayuVideo.roundBitrateOverride ?? 1000 * 1000,
+                AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
+                AVVideoH264EntropyModeKey: AVVideoH264EntropyModeCABAC
             ]
-            if usesHEVC {
-                compressionProperties[AVVideoProfileLevelKey] = kVTProfileLevel_HEVC_Main_AutoLevel as String
-            } else {
-                compressionProperties[AVVideoProfileLevelKey] = AVVideoProfileLevelH264HighAutoLevel
-                compressionProperties[AVVideoH264EntropyModeKey] = AVVideoH264EntropyModeCABAC
-            }
             videoSettings = [
-                AVVideoCodecKey: usesHEVC ? AVVideoCodecType.hevc : AVVideoCodecType.h264,
+                AVVideoCodecKey: AVVideoCodecType.h264,
                 AVVideoCompressionPropertiesKey: compressionProperties,
                 AVVideoWidthKey: Int(dimensions.width),
                 AVVideoHeightKey: Int(dimensions.height)

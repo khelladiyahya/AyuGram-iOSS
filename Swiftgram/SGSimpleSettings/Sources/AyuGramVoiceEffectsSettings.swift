@@ -84,14 +84,19 @@ public enum AyuGramBleepLanguage: Int32, CaseIterable {
 public struct AyuGramVoiceEffectsSettings: Codable, Equatable {
     public static let didChange = Notification.Name("AyuGram.VoiceEffects.didChange")
     public static let storageKey = "swiftgram.ayuGram.voiceFx.v1"
-    public static let gainSteps: [Int32] = [-12, -9, -6, -3, 0, 3, 6, 9, 12]
+    public static let bandFrequencies: [Double] = [100.0, 300.0, 800.0, 2000.0, 5000.0, 10000.0]
+    public static let bandCount = 6
+
+    private enum LegacyKeys: String, CodingKey {
+        case bass
+        case mid
+        case treble
+    }
 
     public var preset: Int32 = 0
     public var robot = false
     public var equalizer = false
-    public var bass: Int32 = 0
-    public var mid: Int32 = 0
-    public var treble: Int32 = 0
+    public var bands: [Int32] = [Int32](repeating: 0, count: 6)
     public var bleep = false
     public var bleepLanguage: Int32 = 0
     public var bleepWords = ""
@@ -106,20 +111,43 @@ public struct AyuGramVoiceEffectsSettings: Codable, Equatable {
         self.preset = try container.decodeIfPresent(Int32.self, forKey: .preset) ?? defaults.preset
         self.robot = try container.decodeIfPresent(Bool.self, forKey: .robot) ?? defaults.robot
         self.equalizer = try container.decodeIfPresent(Bool.self, forKey: .equalizer) ?? defaults.equalizer
-        self.bass = try container.decodeIfPresent(Int32.self, forKey: .bass) ?? defaults.bass
-        self.mid = try container.decodeIfPresent(Int32.self, forKey: .mid) ?? defaults.mid
-        self.treble = try container.decodeIfPresent(Int32.self, forKey: .treble) ?? defaults.treble
+        if let bands = try container.decodeIfPresent([Int32].self, forKey: .bands) {
+            self.bands = AyuGramVoiceEffectsSettings.normalizedBands(bands)
+        } else {
+            let legacy = try decoder.container(keyedBy: LegacyKeys.self)
+            let bass = AyuGramVoiceEffectsSettings.clampGain(try legacy.decodeIfPresent(Int32.self, forKey: .bass) ?? 0)
+            let mid = AyuGramVoiceEffectsSettings.clampGain(try legacy.decodeIfPresent(Int32.self, forKey: .mid) ?? 0)
+            let treble = AyuGramVoiceEffectsSettings.clampGain(try legacy.decodeIfPresent(Int32.self, forKey: .treble) ?? 0)
+            self.bands = [bass, bass / 2, mid, mid, treble / 2, treble]
+        }
         self.bleep = try container.decodeIfPresent(Bool.self, forKey: .bleep) ?? defaults.bleep
         self.bleepLanguage = try container.decodeIfPresent(Int32.self, forKey: .bleepLanguage) ?? defaults.bleepLanguage
         self.bleepWords = String((try container.decodeIfPresent(String.self, forKey: .bleepWords) ?? defaults.bleepWords).prefix(2000))
         self.previewBeforeSending = try container.decodeIfPresent(Bool.self, forKey: .previewBeforeSending) ?? defaults.previewBeforeSending
-        self.bass = AyuGramVoiceEffectsSettings.clampGain(self.bass)
-        self.mid = AyuGramVoiceEffectsSettings.clampGain(self.mid)
-        self.treble = AyuGramVoiceEffectsSettings.clampGain(self.treble)
     }
 
     public static func clampGain(_ value: Int32) -> Int32 {
         return max(-12, min(12, value))
+    }
+
+    public static func normalizedBands(_ values: [Int32]) -> [Int32] {
+        var result = values.prefix(bandCount).map { clampGain($0) }
+        while result.count < bandCount {
+            result.append(0)
+        }
+        return result
+    }
+
+    public func band(_ index: Int) -> Int32 {
+        return index >= 0 && index < self.bands.count ? self.bands[index] : 0
+    }
+
+    public mutating func setBand(_ index: Int, _ value: Int32) {
+        var values = AyuGramVoiceEffectsSettings.normalizedBands(self.bands)
+        if index >= 0 && index < values.count {
+            values[index] = AyuGramVoiceEffectsSettings.clampGain(value)
+        }
+        self.bands = values
     }
 
     public var voicePreset: AyuGramVoicePreset {
@@ -131,7 +159,7 @@ public struct AyuGramVoiceEffectsSettings: Codable, Equatable {
     }
 
     public var hasEqualizer: Bool {
-        return self.equalizer && (self.bass != 0 || self.mid != 0 || self.treble != 0)
+        return self.equalizer && self.bands.contains(where: { $0 != 0 })
     }
 
     public var isActive: Bool {

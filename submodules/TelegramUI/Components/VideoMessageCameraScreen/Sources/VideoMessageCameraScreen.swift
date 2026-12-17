@@ -1095,7 +1095,6 @@ public class VideoMessageCameraScreen: ViewController {
             let ayuVideo = AyuGramSettings.shared.video
             AyuGramRoundVideoQuality.side = ayuVideo.roundSide
             AyuGramRoundVideoQuality.requestedFrameRate = ayuVideo.roundFps
-            AyuGramRoundVideoQuality.prefersHEVC = ayuVideo.roundHEVC
             AyuGramRoundVideoQuality.bitrateOverride = ayuVideo.roundBitrateOverride
             let ayuRoundVideoOverridden = AyuGramRoundVideoQuality.isOverridden
             let ayuRoundVideoMode: NeoCameraImpl.RoundVideoMode = AyuGramRoundVideoQuality.requestedFrameRate > AyuGramRoundVideoQuality.standardFrameRate ? .hdBilinear : .hdLanczos
@@ -2247,9 +2246,18 @@ public class VideoMessageCameraScreen: ViewController {
                 return
             }
             
+            let maximumDuration: Double = 60.0
             var startTime: Double = 0.0
             let finalDuration: Double
-            if let trimRange = self.node.previewState?.trimRange {
+            let trimRange: Range<Double>?
+            if let current = self.node.previewState?.trimRange {
+                trimRange = current.lowerBound ..< min(current.upperBound, current.lowerBound + maximumDuration)
+            } else if duration > maximumDuration {
+                trimRange = 0.0 ..< maximumDuration
+            } else {
+                trimRange = nil
+            }
+            if let trimRange {
                 startTime = trimRange.lowerBound
                 finalDuration = trimRange.upperBound - trimRange.lowerBound
                 if finalDuration != duration {
@@ -2302,7 +2310,7 @@ public class VideoMessageCameraScreen: ViewController {
                     cropOrientation: nil,
                     cropPerspective: .zero,
                     gradientColors: nil,
-                    videoTrimRange: self.node.previewState?.trimRange,
+                    videoTrimRange: trimRange,
                     videoBounce: false,
                     videoIsMuted: false,
                     videoIsFullHd: false,

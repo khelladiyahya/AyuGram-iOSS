@@ -31,7 +31,6 @@ public enum AyuGramRoundVideoQuality {
         }
     }
 
-    public static var prefersHEVC: Bool = false
     public static var bitrateOverride: Int? = nil {
         didSet {
             if let value = bitrateOverride, value <= 0 {
@@ -42,18 +41,6 @@ public enum AyuGramRoundVideoQuality {
 
     public static var isOverridden: Bool {
         return side != standardSide || requestedFrameRate > standardFrameRate
-    }
-
-    public static let supportsHEVCEncoding: Bool = {
-        let specification: [CFString: Any] = [:]
-        var encoderId: CFString?
-        var properties: CFDictionary?
-        let result = VTCopySupportedPropertyDictionaryForEncoder(width: 1920, height: 1080, codecType: kCMVideoCodecType_HEVC, encoderSpecification: specification as CFDictionary, encoderIDOut: &encoderId, supportedPropertiesOut: &properties)
-        return result == noErr
-    }()
-
-    static var usesHEVC: Bool {
-        return prefersHEVC && supportsHEVCEncoding
     }
 
     static var allowsDualCamera: Bool {

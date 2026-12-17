@@ -36,27 +36,30 @@ enum AyuSendingFilePrivacy {
         guard case let .message(text, attributes, inlineStickers, mediaReference, threadId, replyToMessageId, replyToStoryId, localGroupingKey, correlationId, bubbleUpEmojiOrStickersets) = message, let mediaReference, let file = mediaReference.media as? TelegramMediaFile else {
             return message
         }
-        guard file.resource is LocalFileReferenceMediaResource || file.resource is LocalFileMediaResource else {
+        guard file.fileId.namespace == Namespaces.Media.LocalFile else {
             return message
         }
+        let hasLocalData = file.resource is LocalFileReferenceMediaResource || file.resource is LocalFileMediaResource
         var updatedFile = file
         var changed = false
-        if strip, file.mimeType.lowercased().hasPrefix("image/"), let data = self.localData(file.resource, mediaBox: mediaBox), let cleaned = AyuImageMetadata.stripped(data) {
+        if strip, hasLocalData, file.mimeType.lowercased().hasPrefix("image/"), let data = self.localData(file.resource, mediaBox: mediaBox), let cleaned = AyuImageMetadata.stripped(data) {
             let resource = LocalFileMediaResource(fileId: Int64.random(in: Int64.min ... Int64.max), size: Int64(cleaned.count))
             mediaBox.storeResourceData(resource.id, data: cleaned, synchronous: true)
             updatedFile = updatedFile.withUpdatedResource(resource).withUpdatedSize(Int64(cleaned.count))
             changed = true
         }
-        if rename, !file.isMusic, !file.isVoice, !file.isInstantVideo, !file.isSticker {
+        if rename, !file.isMusic, !file.isVoice, !file.isInstantVideo, !file.isSticker, !file.isAnimatedSticker, !file.isVideoSticker, !file.isCustomEmoji {
             var fileAttributes = updatedFile.attributes
+            var renamed = false
             for index in fileAttributes.indices {
                 if case let .FileName(fileName) = fileAttributes[index] {
                     fileAttributes[index] = .FileName(fileName: self.randomName(keepingExtensionOf: fileName))
-                    changed = true
+                    renamed = true
                 }
             }
-            if changed {
+            if renamed {
                 updatedFile = updatedFile.withUpdatedAttributes(fileAttributes)
+                changed = true
             }
         }
         guard changed else {
