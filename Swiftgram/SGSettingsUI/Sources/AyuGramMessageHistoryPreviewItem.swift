@@ -20,11 +20,11 @@ final class AyuGramDeletedEditedPreviewItem: ListViewItem, ItemListItem {
     let data: ItemListPresentationData
     let dimmed: Bool
     let sectionId: ItemListSectionId
-    let openHistory: () -> Void
+    let openHistory: ([AyuGramHistoryEntry]) -> Void
     let presentInGlobalOverlay: (ViewController) -> Void
     var isAlwaysPlain: Bool { true }
 
-    init(context: AccountContext, data: ItemListPresentationData, dimmed: Bool, sectionId: ItemListSectionId, openHistory: @escaping () -> Void, presentInGlobalOverlay: @escaping (ViewController) -> Void) {
+    init(context: AccountContext, data: ItemListPresentationData, dimmed: Bool, sectionId: ItemListSectionId, openHistory: @escaping ([AyuGramHistoryEntry]) -> Void, presentInGlobalOverlay: @escaping (ViewController) -> Void) {
         self.context = context
         self.data = data
         self.dimmed = dimmed
@@ -176,18 +176,26 @@ private final class AyuGramDeletedEditedPreviewNode: ListViewItemNode {
         }
         let presentationData = item.context.sharedContext.currentPresentationData.with { $0 }
         let openHistory = item.openHistory
+        let records = self.makeHistoryRecords(presentationData: presentationData)
         let items: [ContextMenuItem] = [
             .action(ContextMenuActionItem(text: i18n("Ayu.History", presentationData.strings.baseLanguageCode), icon: { theme in
                 return generateTintedImage(image: UIImage(systemName: "clock.arrow.circlepath"), color: theme.actionSheet.primaryTextColor)
             }, action: { _, complete in
                 complete(.default)
                 Queue.mainQueue().after(0.2) {
-                    openHistory()
+                    openHistory(records)
                 }
             }))
         ]
         let controller = makeContextController(context: item.context, presentationData: presentationData, source: .extracted(AyuGramHistoryPreviewExtractedSource(sourceNode: sourceNode)), items: .single(ContextController.Items(content: .list(items))), gesture: gesture)
         item.presentInGlobalOverlay(controller)
+    }
+
+    private func makeHistoryRecords(presentationData: PresentationData) -> [AyuGramHistoryEntry] {
+        let locale = presentationData.strings.baseLanguageCode
+        let name = presentationData.strings.Appearance_PreviewReplyAuthor
+        let editedTime = self.baseTimestamp - 60
+        return [.preview(peerId: 1, messageId: 2, peerTitle: name, author: name, text: i18n("Ayu.Preview.EditedOriginal", locale), event: "edited", timestamp: editedTime + 20, messageTimestamp: editedTime, updatedText: i18n("Ayu.Preview.EditedText", locale))]
     }
 
     private func makeMessages(item: AyuGramDeletedEditedPreviewItem, presentationData: PresentationData) -> [EngineMessage] {

@@ -10,9 +10,9 @@ struct AyuLinkedPostTarget: Hashable {
     }
 
     let peer: Peer
-    let messageId: Int32
+    let messageId: Int32?
 
-    init?(url: String) {
+    init?(url: String, allowChannel: Bool = false) {
         var string = url.trimmingCharacters(in: .whitespacesAndNewlines)
         if !string.contains("://") {
             string = "https://" + string
@@ -27,7 +27,7 @@ struct AyuLinkedPostTarget: Hashable {
             return nil
         }
         let components = parsed.path.split(separator: "/").map(String.init)
-        guard components.count >= 2, let first = components.first else {
+        guard let first = components.first, components.count >= 2 || allowChannel else {
             return nil
         }
         if first == "c" {
@@ -38,7 +38,7 @@ struct AyuLinkedPostTarget: Hashable {
             self.messageId = value
             return
         }
-        if components[1] == "s" {
+        if components.count >= 2 && components[1] == "s" {
             return nil
         }
         let reserved: Set<String> = ["joinchat", "addstickers", "addemoji", "share", "proxy", "socks", "login", "invoice", "setlanguage", "addtheme", "bg", "confirmphone", "boost", "giftcode", "addlist", "m", "nft", "contact", "iv", "stars", "msg", "msg_url", "start", "startgroup", "auth"]
@@ -48,6 +48,11 @@ struct AyuLinkedPostTarget: Hashable {
         let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")
         guard first.count >= 4, first.count <= 32, first.unicodeScalars.allSatisfy({ allowed.contains($0) }), let firstScalar = first.unicodeScalars.first, CharacterSet.letters.contains(firstScalar) else {
             return nil
+        }
+        if components.count == 1 {
+            self.peer = .username(first.lowercased())
+            self.messageId = nil
+            return
         }
         guard let last = components.last, let value = Int32(last), value > 0 else {
             return nil
@@ -149,7 +154,25 @@ final class AyuLinkedPostMediaStore {
             guard let peer else {
                 return .single(nil)
             }
-            let messageId = EngineMessage.Id(peerId: peer.id, namespace: Namespaces.Message.Cloud, id: target.messageId)
+            guard let targetMessageId = target.messageId else {
+                guard case let .channel(channel) = peer, case .broadcast = channel.info else {
+                    return .single(nil)
+                }
+                return context.engine.messages.ayuExportHistoryPage(peerId: peer.id, offsetId: 0, limit: 10)
+                |> take(1)
+                |> map { result -> EngineRawMedia? in
+                    guard let result else {
+                        return nil
+                    }
+                    for message in result.messages {
+                        if let media = message.media.first(where: { AyuLinkedPostMediaStore.isAllowed($0) }) {
+                            return media
+                        }
+                    }
+                    return nil
+                }
+            }
+            let messageId = EngineMessage.Id(peerId: peer.id, namespace: Namespaces.Message.Cloud, id: targetMessageId)
             return context.engine.messages.downloadMessage(messageId: messageId)
             |> take(1)
             |> map { message -> EngineRawMedia? in

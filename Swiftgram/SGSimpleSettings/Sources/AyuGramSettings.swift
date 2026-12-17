@@ -413,6 +413,7 @@ public struct AyuGramExtraSettings: Codable, Equatable {
     public var assistantBubble = true
     public var disableLiquidGlass = false
     public var androidInterface = false
+    public var virtualKeyboard = false
     public var disableLinkWarning = false
     public var disableGreetingSticker = false
     public var dimDeletedMessages = false
@@ -458,6 +459,7 @@ public struct AyuGramExtraSettings: Codable, Equatable {
         self.assistantBubble = try container.decodeIfPresent(Bool.self, forKey: .assistantBubble) ?? defaults.assistantBubble
         self.disableLiquidGlass = try container.decodeIfPresent(Bool.self, forKey: .disableLiquidGlass) ?? defaults.disableLiquidGlass
         self.androidInterface = try container.decodeIfPresent(Bool.self, forKey: .androidInterface) ?? defaults.androidInterface
+        self.virtualKeyboard = try container.decodeIfPresent(Bool.self, forKey: .virtualKeyboard) ?? defaults.virtualKeyboard
         self.disableLinkWarning = try container.decodeIfPresent(Bool.self, forKey: .disableLinkWarning) ?? defaults.disableLinkWarning
         self.disableGreetingSticker = try container.decodeIfPresent(Bool.self, forKey: .disableGreetingSticker) ?? defaults.disableGreetingSticker
         self.dimDeletedMessages = try container.decodeIfPresent(Bool.self, forKey: .dimDeletedMessages) ?? defaults.dimDeletedMessages

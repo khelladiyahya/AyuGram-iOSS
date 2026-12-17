@@ -423,7 +423,7 @@ public final class ChatMessageWebpageBubbleContentNode: ChatMessageBubbleContent
                 
                 let themeMimeType = "application/x-tgtheme-ios"
                 
-                if AyuGramSettings.shared.extra.linkedPostMedia, item.message.adAttribute == nil, webpage.story == nil, let target = AyuLinkedPostTarget(url: webpage.url) {
+                if AyuGramSettings.shared.extra.linkedPostMedia, item.message.adAttribute == nil, webpage.story == nil, let target = AyuLinkedPostTarget(url: webpage.url, allowChannel: webpage.type == "telegram_channel") {
                     let store = AyuLinkedPostMediaStore.shared
                     if let media = store.media(context: item.context, target: target) {
                         ayuLinkedMedia = media

@@ -4583,7 +4583,8 @@ func searchSettingsItems(items: [SettingsSearchableItem], query: String) -> [Set
             score = 1.0
         } else {
             score = ayuGramSettingsSearchScore(query: query, title: item.title, keywords: item.alternate, breadcrumbs: item.breadcrumbs)
-            if matchStringTokens(stringTokens(string), with: queryTokens) {
+            let isAyuGramItem = (item.id.base as? String)?.hasPrefix("ayugram.") ?? false
+            if !isAyuGramItem && matchStringTokens(stringTokens(string), with: queryTokens) {
                 score = max(score, 0.9)
             }
         }

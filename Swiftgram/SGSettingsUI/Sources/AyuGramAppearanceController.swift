@@ -21,11 +21,12 @@ private enum AyuAppearanceEntry: ItemListNodeEntry {
     case setting(AyuAppearanceSettingEntry)
     case kindOption(Int, Int32, String, Bool)
     case direction(Double?)
+    case glassPreview(Int32)
     var section: ItemListSectionId {
-        switch self { case .preview: return AyuAppearanceSection.preview.rawValue; case let .setting(value): return value.section; case .kindOption: return AyuAppearanceSection.effects.rawValue; case .direction: return AyuAppearanceSection.direction.rawValue }
+        switch self { case .preview: return AyuAppearanceSection.preview.rawValue; case let .setting(value): return value.section; case .kindOption: return AyuAppearanceSection.effects.rawValue; case .direction: return AyuAppearanceSection.direction.rawValue; case .glassPreview: return AyuAppearanceSection.glass.rawValue }
     }
     var stableId: Int {
-        switch self { case .preview: return 0; case let .setting(value): return value.stableId + 1; case let .kindOption(id, _, _, _): return id; case .direction: return 50 }
+        switch self { case .preview: return 0; case let .setting(value): return value.stableId + 1; case let .kindOption(id, _, _, _): return id; case .direction: return 50; case .glassPreview: return 68 }
     }
     static func < (lhs: AyuAppearanceEntry, rhs: AyuAppearanceEntry) -> Bool { lhs.stableId < rhs.stableId }
     func item(presentationData: ItemListPresentationData, arguments: Any) -> ListViewItem {
@@ -36,6 +37,8 @@ private enum AyuAppearanceEntry: ItemListNodeEntry {
             }
             return AyuGramAppearancePreviewItem(data: presentationData, scope: scope, settings: settings, sectionId: section)
         case let .setting(value): return value.item(presentationData: presentationData, arguments: arguments)
+        case let .glassPreview(level):
+            return AyuGramGlassPreviewItem(data: presentationData, level: level, sectionId: self.section)
         case let .direction(bearing):
             return AyuGramParticleDirectionItem(data: presentationData, direction: bearing, sectionId: self.section, updated: { value in
                 AyuGramAppearance.shared.update { $0.particleDirection = value }
@@ -269,6 +272,7 @@ public func ayuGramAppearanceController(context: AccountContext, scope: AyuGramA
                 .rangedPercentageSlider(id: 65, section: .glass, settingName: .glass, value: glassOpacity, minimum: AyuGramGlass.minimumOpacity, maximum: AyuGramGlass.maximumOpacity),
                 .notice(id: 66, section: .glass, text: i18n("Ayu.GlassOpacityInfo", locale))
             ]
+            customEntries.append(.glassPreview(glassOpacity))
             let adaptive = AyuGramAdaptiveIcons.isEnabled
             settingsEntries.append(.header(id: 70, section: .icons, text: i18n("Ayu.AdaptiveIcons.Header", locale), badge: nil))
             settingsEntries.append(.toggle(id: 71, section: .icons, settingName: .adaptiveIcons, value: adaptive, text: i18n("Ayu.AdaptiveIcons", locale), enabled: true))

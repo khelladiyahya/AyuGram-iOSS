@@ -652,6 +652,8 @@ public class GlassBackgroundView: UIView {
     
     public private(set) var params: Params?
     private var ayuLastSize: CGSize?
+    private var ayuFillView: UIView?
+    private var ayuFillClippingContext: ClippingShapeContext?
     /// The shape the legacy shadow image was drawn for (the clamped radii for a custom one).
     private var shadowImageShape: Shape?
 
@@ -786,7 +788,15 @@ public class GlassBackgroundView: UIView {
     }
     
     static func ayuPlasticColor(isDark: Bool) -> UIColor {
-        return isDark ? UIColor(white: 0.1, alpha: 1.0) : UIColor(white: 0.97, alpha: 1.0)
+        return isDark ? UIColor(white: 0.17, alpha: 1.0) : UIColor(white: 0.985, alpha: 1.0)
+    }
+    
+    static func ayuFillAlpha(level: CGFloat) -> CGFloat {
+        let plastic = GlassBackgroundView.ayuPlasticFactor(level: level)
+        if plastic <= 0.0 {
+            return 0.0
+        }
+        return pow(plastic, 0.85) * 0.94
     }
     
     static func ayuMix(_ from: UIColor, _ to: UIColor, fraction: CGFloat, targetAlpha: CGFloat) -> UIColor {
@@ -809,7 +819,7 @@ public class GlassBackgroundView: UIView {
         if level < 0.5 {
             let factor = GlassBackgroundView.ayuLowFactor(level: level)
             let color = base.color.map { $0.withAlphaComponent($0.cgColor.alpha * factor) }
-            return (base.isClear || level < 0.35, color)
+            return (base.isClear || level < 0.45, color)
         }
         let plastic = GlassBackgroundView.ayuPlasticFactor(level: level)
         let target = GlassBackgroundView.ayuPlasticColor(isDark: isDark)
@@ -828,10 +838,11 @@ public class GlassBackgroundView: UIView {
     }
     
     static func ayuNativeBlurRadius(level: CGFloat) -> CGFloat? {
-        if level >= 0.35 {
+        if level >= 0.45 {
             return nil
         }
-        return 0.5 + max(0.0, (level - 0.05) / 0.3) * 5.5
+        let fraction = max(0.0, min(1.0, (level - 0.05) / 0.4))
+        return 0.3 + fraction * fraction * 5.7
     }
     
     /// VoiceOver lists only the content this glass shows, in reading order (`glassAccessibilityElements`), rather than
@@ -1055,6 +1066,9 @@ public class GlassBackgroundView: UIView {
                 transition.setAlpha(view: foregroundView, alpha: isVisible ? 1.0 : 0.0)
             } else {
                 if let nativeView = self.nativeView {
+                    if previousGlassLevel != glassLevel {
+                        self.applyNativeBlurRadius()
+                    }
                     if #available(iOS 26.0, *) {
                         var glassEffect: UIGlassEffect?
                         
@@ -1099,12 +1113,11 @@ public class GlassBackgroundView: UIView {
                             }
                         }
                     }
-                    if previousGlassLevel != glassLevel {
-                        self.applyNativeBlurRadius()
-                    }
                 }
             }
         }
+        
+        self.ayuUpdateFill(size: size, shape: shape, isDark: isDark, tintColor: tintColor, isVisible: isVisible, level: glassLevel, transition: transition)
         
         if let nativeParamsView = self.nativeParamsView {
             transition.setFrame(view: nativeParamsView, frame: CGRect(origin: CGPoint(x: 0.0, y: 0.0), size: size))
@@ -1124,6 +1137,49 @@ public class GlassBackgroundView: UIView {
         super.willMove(toWindow: newWindow)
     }
 
+    private func ayuUpdateFill(size: CGSize, shape: Shape, isDark: Bool, tintColor: TintColor, isVisible: Bool, level: CGFloat, transition: ComponentTransition) {
+        var alpha: CGFloat = 0.0
+        if self.nativeView != nil {
+            if case .custom = tintColor.kind {
+            } else {
+                alpha = GlassBackgroundView.ayuFillAlpha(level: level)
+            }
+        }
+        if alpha <= 0.0 {
+            if let fillView = self.ayuFillView {
+                self.ayuFillView = nil
+                self.ayuFillClippingContext = nil
+                fillView.removeFromSuperview()
+            }
+            return
+        }
+        let fillView: UIView
+        var fillTransition = transition
+        if let current = self.ayuFillView {
+            fillView = current
+        } else {
+            fillView = UIView()
+            fillView.isUserInteractionEnabled = false
+            self.ayuFillView = fillView
+            self.ayuFillClippingContext = ClippingShapeContext(view: fillView)
+            fillTransition = .immediate
+        }
+        if fillView.superview !== self.contentView || self.contentView.subviews.first !== fillView {
+            self.contentView.insertSubview(fillView, at: 0)
+        }
+        fillView.backgroundColor = GlassBackgroundView.ayuPlasticColor(isDark: isDark)
+        let fillShape: Shape
+        switch shape {
+        case let .roundedRect(cornerRadius):
+            fillShape = .roundedRect(cornerRadius: min(cornerRadius, min(size.width, size.height) * 0.5))
+        case let .customRoundedRect(cornerRadii):
+            fillShape = .customRoundedRect(cornerRadii: GlassBackgroundView.clampedCornerRadii(size: size, cornerRadii: cornerRadii))
+        }
+        self.ayuFillClippingContext?.update(shape: fillShape, size: size, transition: fillTransition)
+        fillTransition.setFrame(view: fillView, frame: CGRect(origin: CGPoint(), size: size))
+        fillTransition.setAlpha(view: fillView, alpha: isVisible ? alpha : 0.0)
+    }
+    
     private func applyNativeBlurRadius() {
         guard let nativeParamsView = self.nativeParamsView else {
             return

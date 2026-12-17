@@ -1983,7 +1983,7 @@ final class ChatListControllerNode: ASDisplayNode, ASGestureRecognizerDelegate {
                 accessoryPanelContainerHeight: self.controller?.accessoryPanelContainerHeight ?? 0.0,
                 searchAccessory: searchAccessory,
                 searchAccessoryHeight: searchAccessory == nil ? 0.0 : ChatListTopicIconTagsComponent.slotHeight,
-                hasEdgeEffect: AyuLegacyUI.isEnabled || !AyuGramAppearance.shared.showsChatList || self.isSearchDisplayControllerActive != nil,
+                hasEdgeEffect: AyuLegacyUI.isEnabled || !AyuGramAppearance.shared.showsChatList || AyuGramAppearance.shared.effectiveSettings(for: .chatList).activeGradient != nil || self.isSearchDisplayControllerActive != nil,
                 // The chat side list's header fades into the list's own background, whatever row is first (a pinned
                 // row's tint would colour the header).
                 edgeEffectColor: (self.controller?.isSideList ?? false) ? self.presentationData.theme.chatList.backgroundColor : nil,

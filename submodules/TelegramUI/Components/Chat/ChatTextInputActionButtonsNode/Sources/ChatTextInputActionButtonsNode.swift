@@ -164,6 +164,7 @@ public final class ChatTextInputActionButtonsNode: ASDisplayNode, ChatSendMessag
         return container.convert(container.bounds, to: self.view)
     }
     private var sendButtonGlassIconCache: (source: UIImage, image: UIImage)?
+    private var legacySendIconCache: (color: UIColor, image: UIImage)?
     private var sendButtonBackgroundImageDiameter: CGFloat?
     private var sendButtonBackgroundEffectLayer: StarsParticleEffectLayer?
     public let sendButton: HighlightTrackingButtonNode
@@ -394,6 +395,28 @@ public final class ChatTextInputActionButtonsNode: ASDisplayNode, ChatSendMessag
     }
     
     /// The send glyph drawn white on the blue glass (a theme's glyph is dark when its accent is white).
+    public func legacySendIcon(theme: PresentationTheme) -> UIImage? {
+        let color = theme.chat.inputPanel.actionControlForegroundColor
+        if let cache = self.legacySendIconCache, cache.color.isEqual(color) {
+            return cache.image
+        }
+        guard let image = generateImage(CGSize(width: 33.0, height: 33.0), rotatedContext: { size, context in
+            context.clear(CGRect(origin: CGPoint(), size: size))
+            context.setStrokeColor(color.cgColor)
+            context.setFillColor(color.cgColor)
+            context.setLineWidth(2.0)
+            context.setLineCap(.round)
+            context.setLineJoin(.round)
+            context.translateBy(x: -UIScreenPixel, y: 0.0)
+            let _ = try? drawSvgPath(context, path: "M11,14.6666667 L16.4310816,9.40016333 L16.4310816,9.40016333 C16.4694824,9.36292619 16.5305176,9.36292619 16.5689184,9.40016333 L22,14.6666667 S ")
+            let _ = try? drawSvgPath(context, path: "M16.5,9.33333333 C17.0522847,9.33333333 17.5,9.78104858 17.5,10.3333333 L17.5,24 C17.5,24.5522847 17.0522847,25 16.5,25 C15.9477153,25 15.5,24.5522847 15.5,24 L15.5,10.3333333 C15.5,9.78104858 15.9477153,9.33333333 16.5,9.33333333 Z ")
+        }) else {
+            return nil
+        }
+        self.legacySendIconCache = (color, image)
+        return image
+    }
+    
     public func sendButtonGlassIcon(_ image: UIImage?, interfaceState: ChatPresentationInterfaceState) -> UIImage? {
         guard let image, self.usesSendButtonGlass(interfaceState: interfaceState) else {
             return image
@@ -590,7 +613,7 @@ public final class ChatTextInputActionButtonsNode: ASDisplayNode, ChatSendMessag
         transition.updateFrame(layer: self.sendButtonHighlightLayer, frame: CGRect(origin: CGPoint(), size: sendButtonBackgroundFrame.size))
         self.sendButtonHighlightLayer.update(size: sendButtonBackgroundFrame.size, transition: transition)
         // A disabled button is a flat grey one, with no light on it.
-        transition.updateAlpha(layer: self.sendButtonHighlightLayer, alpha: self.isSendDisabled ? 0.0 : 1.0)
+        transition.updateAlpha(layer: self.sendButtonHighlightLayer, alpha: (self.isSendDisabled || (AyuLegacyUI.isEnabled && !AyuAndroidUI.isEnabled)) ? 0.0 : 1.0)
         var sendButtonBackgroundScale: CGFloat = 1.0
         if sendSlowmodeTimerTimestamp != nil, let image = self.sendButtonBackgroundView.image {
             sendButtonBackgroundScale = (image.size.height - slowmodeInset * 2.0) / image.size.height

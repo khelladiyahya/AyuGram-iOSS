@@ -364,11 +364,12 @@ private final class AyuGramNftGridNode: ListViewItemNode {
             let row = index / 3
             let frame = CGRect(x: sideInset + CGFloat(column) * (cellWidth + spacing), y: CGFloat(row) * (cellHeight + spacing), width: cellWidth, height: cellHeight)
             self.cellFrames.append(frame)
+            let cellId = cell.id
             let action: () -> Void = { [weak self] in
-                guard let self, let item = self.item, item.enabled else {
+                guard let self, let item = self.item, item.enabled, let currentIndex = self.orderedIds.firstIndex(of: cellId) else {
                     return
                 }
-                item.action(index)
+                item.action(currentIndex)
             }
 
             switch cell.content {
@@ -519,9 +520,9 @@ private final class AyuGramNftGridNode: ListViewItemNode {
     }
 
     @objc private func placeholderPressed(_ sender: UIButton) {
-        guard let item = self.item, item.enabled else {
+        guard let item = self.item, item.enabled, let id = self.placeholderViews.first(where: { $0.value === sender })?.key, let index = self.orderedIds.firstIndex(of: id) else {
             return
         }
-        item.action(sender.tag)
+        item.action(index)
     }
 }

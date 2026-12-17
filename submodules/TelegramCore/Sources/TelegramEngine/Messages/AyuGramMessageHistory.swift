@@ -29,6 +29,12 @@ public struct AyuGramHistoryEntry: Codable, Equatable {
     public var updatedText: String?
 }
 
+public extension AyuGramHistoryEntry {
+    static func preview(peerId: Int64, messageId: Int32, peerTitle: String, author: String, text: String, event: String, timestamp: Int32, messageTimestamp: Int32?, updatedText: String?) -> AyuGramHistoryEntry {
+        return AyuGramHistoryEntry(peerId: peerId, messageId: messageId, peerTitle: peerTitle, author: author, text: text, event: event, timestamp: timestamp, photoFileName: nil, photoResourceId: nil, authorId: nil, messageTimestamp: messageTimestamp, mediaKind: nil, mediaTitle: nil, updatedText: updatedText)
+    }
+}
+
 private struct AyuGramHistory: Codable { var entries: [AyuGramHistoryEntry] }
 private let ayuGramHistoryKey = applicationSpecificPreferencesKey(0x415955)
 private let ayuGramHistoryPolicyKey = applicationSpecificPreferencesKey(0x415956)

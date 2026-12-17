@@ -434,10 +434,8 @@ public final class SettingsSearchContainerNode: SearchDisplayControllerContentNo
             guard let strongSelf = self else {
                 return
             }
-            var currentQuery: String?
             var entries: [SettingsSearchEntry] = []
-            if let (query, items) = queryAndFoundItems {
-                currentQuery = query
+            if let (_, items) = queryAndFoundItems {
                 var previousIcon: SettingsSearchableItemIcon?
                 for item in items {
                     var image: UIImage?
@@ -449,11 +447,9 @@ public final class SettingsSearchContainerNode: SearchDisplayControllerContentNo
                 }
             }
             
-            if !entries.isEmpty || currentQuery == nil {
-                let previousEntriesAndPresentationData = previousEntriesHolder.swap((entries, presentationData.theme, presentationData.strings))
-                let transition = preparedSettingsSearchContainerTransition(theme: presentationData.theme, strings: presentationData.strings, from: previousEntriesAndPresentationData?.0 ?? [], to: entries, interaction: interaction, isSearching: queryAndFoundItems != nil, forceUpdate: previousEntriesAndPresentationData?.1 !== presentationData.theme || previousEntriesAndPresentationData?.2 !== presentationData.strings)
-                strongSelf.enqueueTransition(transition)
-            }
+            let previousEntriesAndPresentationData = previousEntriesHolder.swap((entries, presentationData.theme, presentationData.strings))
+            let transition = preparedSettingsSearchContainerTransition(theme: presentationData.theme, strings: presentationData.strings, from: previousEntriesAndPresentationData?.0 ?? [], to: entries, interaction: interaction, isSearching: queryAndFoundItems != nil, forceUpdate: previousEntriesAndPresentationData?.1 !== presentationData.theme || previousEntriesAndPresentationData?.2 !== presentationData.strings)
+            strongSelf.enqueueTransition(transition)
         }))
         
         self.presentationDataDisposable = (context.sharedContext.presentationData

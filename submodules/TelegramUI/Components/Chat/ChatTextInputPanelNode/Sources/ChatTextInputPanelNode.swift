@@ -349,6 +349,9 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
     // row with the attachment button, the model and speed chips, the emoji button and the mic/send button.
     private var isAgentLayout = false
     private let legacyChrome: Bool
+    private var legacyClassicLayout: Bool {
+        return self.legacyChrome && !AyuAndroidUI.isEnabled && !self.isAgentLayout
+    }
     private var legacyFieldBackgroundView: UIImageView?
     private var legacyFieldBackgroundKey: (diameter: CGFloat, fill: UIColor, stroke: UIColor)?
     /// The agent composer without text and without focus is one row: the attachment button, the placeholder, the emoji
@@ -1819,13 +1822,13 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
         if self.legacyChrome {
             if let customRightAction = self.customRightAction, case .empty = customRightAction {
             } else {
-                insets.right = 54.0
+                insets.right = self.legacyClassicLayout ? 42.0 : 54.0
             }
         }
         if let customLeftAction = self.customLeftAction, case let .toggleExpanded(isVisible, _, _) = customLeftAction, !isVisible {
         } else if let customLeftAction = self.customLeftAction, case .empty = customLeftAction {
         } else {
-            insets.left += 40.0 + 6.0
+            insets.left += self.legacyClassicLayout ? 34.0 : 40.0 + 6.0
         }
         if let customSecondaryLeftAction = self.customSecondaryLeftAction {
             if case let .settings(isVisible, _) = customSecondaryLeftAction, !isVisible {
@@ -2774,7 +2777,7 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
                                 self.sendActionButtons.sendButton.setImage(PresentationResourcesChat.chatInputPanelScheduleButtonImage(interfaceState.theme), for: [])
                             }
                         } else {
-                            self.sendActionButtons.sendButton.setImage(self.sendActionButtons.sendButtonGlassIcon(PresentationResourcesChat.chatInputPanelSendIconImage(interfaceState.theme), interfaceState: interfaceState), for: [])
+                            self.sendActionButtons.sendButton.setImage(self.legacyClassicLayout ? self.sendActionButtons.legacySendIcon(theme: interfaceState.theme) : self.sendActionButtons.sendButtonGlassIcon(PresentationResourcesChat.chatInputPanelSendIconImage(interfaceState.theme), interfaceState: interfaceState), for: [])
                         }
                     }
                 }
@@ -2999,7 +3002,7 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
         //
         
         let textInputBackgroundWidthOffset: CGFloat = 0.0
-        var attachmentButtonX: CGFloat = hideOffset.x + leftInset + leftMenuInset + 8.0
+        var attachmentButtonX: CGFloat = hideOffset.x + leftInset + leftMenuInset + (self.legacyClassicLayout ? 1.0 : 8.0)
         
         var leftButtonsWidth: CGFloat = 40.0 + 6.0
         
@@ -3078,8 +3081,10 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
             //   two were only ever equal to `minimalHeight` while the field was pinned to 17pt, and sizing
             //   the mic from the field stretched it into a pill at every other step.
             // The agent composer's send capsule is 42x36 (the design's), not fitted to the field.
-            self.sendActionButtons.sendButtonWidth = isAgentLayout ? 42.0 : 40.0
-            let legacySendSide: CGFloat = AyuAndroidUI.isEnabled ? 44.0 : 40.0
+            let legacyClassicSendDiameter = max(1.0, minimalInputHeight - 7.0)
+            let legacyClassicSend = self.legacyChrome && !isAgentLayout && !AyuAndroidUI.isEnabled
+            self.sendActionButtons.sendButtonWidth = isAgentLayout ? 42.0 : (legacyClassicSend ? legacyClassicSendDiameter : 40.0)
+            let legacySendSide: CGFloat = AyuAndroidUI.isEnabled ? 44.0 : (legacyClassicSend ? legacyClassicSendDiameter + 6.0 : 40.0)
             sendActionButtonsSize = self.sendActionButtons.updateLayout(size: CGSize(width: legacySendSide, height: isAgentLayout ? 36.0 + 3.0 * 2.0 : (self.legacyChrome ? legacySendSide : minimalHeight)), isMediaInputExpanded: isMediaInputExpanded, showTitle: showTitle, currentMessageEffectId: presentationInterfaceState.interfaceState.sendMessageEffect, transition: transition, interfaceState: presentationInterfaceState)
             self.mediaActionButtons.hidesMicBackground = isAgentLayout || self.legacyChrome
             mediaActionButtonsSize = self.mediaActionButtons.updateLayout(size: CGSize(width: 40.0, height: 40.0), isMediaInputExpanded: isMediaInputExpanded, showTitle: false, currentMessageEffectId: presentationInterfaceState.interfaceState.sendMessageEffect, transition: transition, interfaceState: presentationInterfaceState)
@@ -4188,7 +4193,7 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
         
         // Recording or collapsed, there is no row and the mic stays at the container's right end, centred in what is left.
         let agentRowMidY = (isRecording || isAgentCollapsed) ? textInputContainerBackgroundFrame.midY : textInputContainerBackgroundFrame.maxY - self.agentToolbarHeight * 0.5
-        var mediaActionButtonsFrame = CGRect(origin: CGPoint(x: textInputContainerBackgroundFrame.maxX + 6.0, y: textInputContainerBackgroundFrame.maxY - mediaActionButtonsSize.height), size: mediaActionButtonsSize)
+        var mediaActionButtonsFrame = CGRect(origin: CGPoint(x: textInputContainerBackgroundFrame.maxX + (self.legacyClassicLayout ? 1.0 : 6.0), y: textInputContainerBackgroundFrame.maxY - mediaActionButtonsSize.height), size: mediaActionButtonsSize)
         let mediaActionButtonsHidden = inputHasText || self.extendedSearchLayout || hasMediaDraft || interfaceState.interfaceState.forwardMessageIds != nil || hasSlowmodeButton || isEditingMedia
         if isAgentLayout {
             mediaActionButtonsFrame.origin = CGPoint(x: textInputContainerBackgroundFrame.maxX - 25.0 - mediaActionButtonsSize.width * 0.5, y: floor(agentRowMidY - mediaActionButtonsSize.height * 0.5))
@@ -4276,6 +4281,9 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
             // The capsule (inset 3pt in its node) keeps the same distance from the container's right and bottom edges.
             let sendEdgeInset: CGFloat = 6.0
             sendActionButtonsFrame.origin = CGPoint(x: floorToScreenPixels(textInputContainerBackgroundFrame.maxX - sendEdgeInset + 3.0 - sendActionButtonsSize.width), y: floorToScreenPixels(textInputContainerBackgroundFrame.maxY - sendEdgeInset + 3.0 - sendActionButtonsSize.height))
+        } else if self.legacyClassicLayout {
+            let legacyClassicSendMidY = textInputContainerBackgroundFrame.maxY - 3.0 - max(1.0, minimalInputHeight - 7.0) * 0.5
+            sendActionButtonsFrame.origin = CGPoint(x: mediaActionButtonsFrame.midX - sendActionButtonsSize.width * 0.5, y: legacyClassicSendMidY - sendActionButtonsSize.height * 0.5)
         } else if self.legacyChrome {
             sendActionButtonsFrame.origin = CGPoint(x: mediaActionButtonsFrame.midX - sendActionButtonsSize.width * 0.5, y: mediaActionButtonsFrame.midY - sendActionButtonsSize.height * 0.5)
         }
@@ -5831,7 +5839,7 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
                     if case .scheduledMessages = interfaceState.subject {
                         self.sendActionButtons.sendButton.setImage(self.sendActionButtons.sendButtonGlassIcon(PresentationResourcesChat.chatInputPanelScheduleIconImage(interfaceState.theme), interfaceState: interfaceState), for: [])
                     } else {
-                        self.sendActionButtons.sendButton.setImage(self.sendActionButtons.sendButtonGlassIcon(PresentationResourcesChat.chatInputPanelSendIconImage(interfaceState.theme), interfaceState: interfaceState), for: [])
+                        self.sendActionButtons.sendButton.setImage(self.legacyClassicLayout ? self.sendActionButtons.legacySendIcon(theme: interfaceState.theme) : self.sendActionButtons.sendButtonGlassIcon(PresentationResourcesChat.chatInputPanelSendIconImage(interfaceState.theme), interfaceState: interfaceState), for: [])
                     }
                 }
             }
@@ -5876,7 +5884,7 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
         case .media:
             break
         case .inputButtons, .none:
-            if self.richTextInputNode?.keyboardInputView == nil {
+            if self.richTextInputNode?.keyboardInputView == nil || self.richTextInputNode?.keyboardInputView is AyuVirtualKeyboard {
                 interfaceInteraction.updateInputModeAndDismissedButtonKeyboardMessageId({ state in
                     return (.text, state.keyboardButtonsMessage?.id)
                 })
@@ -5901,6 +5909,7 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
         }
 
         self.storedInputLanguage = richTextInputNode.primaryLanguage
+        AyuVirtualKeyboard.isSuspended = false
         self.inputMenu.deactivate()
         self.dismissedEmojiSuggestionPosition = nil
         

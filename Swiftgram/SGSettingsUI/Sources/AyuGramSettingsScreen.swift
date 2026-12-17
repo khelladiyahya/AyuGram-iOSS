@@ -75,7 +75,7 @@ private enum AyuScreenToggle: Equatable {
     case ignoreProtection, screenshots, ignoreIOSRestrictions, sensitiveContent, nsfwFilter, loudWarning
     case history, premium
     case scheduleInGhost, disableAds, disableLinkWarning, disableGreeting, dimDeleted, repeatMessage, confirmStickers, confirmGifs, confirmRead, linkedPostMedia
-    case anonymousStats, assistantBubble, disableLiquidGlass, androidInterface, chatCopilot, styleLearning, aiChatCommand, aiSignature
+    case anonymousStats, assistantBubble, disableLiquidGlass, androidInterface, virtualKeyboard, chatCopilot, styleLearning, aiChatCommand, aiSignature
     case checkLinks, scriptGuard, sessionGuard, cap60, aiServerHelp, legacyLayout, profileV2, chatListV2, legacyPlayer, lyricsRomanization, appleMusic, musicLinkCards, musicIsland, thermalAdaptive, backgroundPause, heatGuard, powerAll, lowPowerAsHeat
 }
 
@@ -115,10 +115,10 @@ private final class AyuScreenArguments {
     let open: (AyuScreenLink) -> Void
     let rule: (AyuGramPowerRule, Bool) -> Void
     let configureRule: (AyuGramPowerRule) -> Void
-    let openEditedHistory: () -> Void
+    let openEditedHistory: ([AyuGramHistoryEntry]) -> Void
     let presentInGlobalOverlay: (ViewController) -> Void
 
-    init(context: AccountContext, toggle: @escaping (AyuScreenToggle, Bool) -> Void, open: @escaping (AyuScreenLink) -> Void, rule: @escaping (AyuGramPowerRule, Bool) -> Void, configureRule: @escaping (AyuGramPowerRule) -> Void, openEditedHistory: @escaping () -> Void, presentInGlobalOverlay: @escaping (ViewController) -> Void) {
+    init(context: AccountContext, toggle: @escaping (AyuScreenToggle, Bool) -> Void, open: @escaping (AyuScreenLink) -> Void, rule: @escaping (AyuGramPowerRule, Bool) -> Void, configureRule: @escaping (AyuGramPowerRule) -> Void, openEditedHistory: @escaping ([AyuGramHistoryEntry]) -> Void, presentInGlobalOverlay: @escaping (ViewController) -> Void) {
         self.context = context
         self.toggle = toggle
         self.open = open
@@ -227,8 +227,8 @@ private enum AyuScreenEntry: ItemListNodeEntry {
         case let .preview(_, _, kind):
             switch kind {
             case let .deletedEdited(dimmed):
-                return AyuGramDeletedEditedPreviewItem(context: arguments.context, data: presentationData, dimmed: dimmed, sectionId: self.section, openHistory: {
-                    arguments.openEditedHistory()
+                return AyuGramDeletedEditedPreviewItem(context: arguments.context, data: presentationData, dimmed: dimmed, sectionId: self.section, openHistory: { records in
+                    arguments.openEditedHistory(records)
                 }, presentInGlobalOverlay: { controller in
                     arguments.presentInGlobalOverlay(controller)
                 })
@@ -396,6 +396,9 @@ private func ayuScreenAllEntries(data: PresentationData, privacy: AyuGramPrivacy
     if hasAppearance {
         entries.append(.link(id: 620, section: .client, link: .appearance, symbol: "paintbrush.fill", tint: .pink, title: data.strings.Appearance_Title, label: ""))
         entries.append(.toggle(id: 630, section: .client, key: .disableLiquidGlass, symbol: "drop.fill", tint: .teal, title: s("Ayu.DisableLiquidGlass"), subtitle: s("Ayu.DisableLiquidGlassInfo") + (extra.disableLiquidGlass != AyuLegacyUI.isEnabled ? "\n" + s("Ayu.RestartPending") : ""), value: extra.disableLiquidGlass, enabled: true))
+        if extra.disableLiquidGlass {
+            entries.append(.toggle(id: 631, section: .client, key: .virtualKeyboard, symbol: "keyboard.fill", tint: .gray, title: s("Ayu.VirtualKeyboard"), subtitle: s("Ayu.VirtualKeyboardInfo") + (AyuLegacyUI.isEnabled ? "" : "\n" + s("Ayu.RestartPending")), value: extra.virtualKeyboard, enabled: true))
+        }
     }
     entries.append(.toggle(id: 635, section: .client, key: .legacyLayout, symbol: "list.bullet.rectangle.fill", tint: .gray, title: s("Ayu.LegacyLayout"), subtitle: s("Ayu.LegacyLayoutInfo") + (AyuGramLegacySettingsLayout.isEnabledOnNextLaunch != AyuGramLegacySettingsLayout.isEnabled ? "\n" + s("Ayu.RestartPending") : ""), value: AyuGramLegacySettingsLayout.isEnabledOnNextLaunch, enabled: true))
     entries.append(.toggle(id: 636, section: .client, key: .profileV2, symbol: "person.crop.rectangle.fill", tint: .blue, title: s("Ayu.ProfileV2"), subtitle: s("Ayu.ProfileV2Info"), value: extra.profileV2, enabled: true))
@@ -592,6 +595,10 @@ private func ayuScreenApplyToggle(context: AccountContext, key: AyuScreenToggle,
                 })
             ]))
         }
+    case .virtualKeyboard:
+        settings.updateExtra { $0.virtualKeyboard = value }
+        AyuVirtualKeyboard.isSuspended = false
+        AyuVirtualKeyboard.shared.reloadLanguages()
     case .androidInterface:
         let data = context.sharedContext.currentPresentationData.with { $0 }
         let lang = data.strings.baseLanguageCode
@@ -1040,8 +1047,8 @@ private func ayuGramSettingsScreen(context: AccountContext, page: AyuScreenPage)
         NotificationCenter.default.post(name: AyuGramSettings.didChange, object: nil)
     }, configureRule: { rule in
         ayuPresentPowerRuleSheet(context: context, rule: rule, present: { presentController?($0) })
-    }, openEditedHistory: {
-        pushController?(ayuGramHistoryController(context: context, initialFilter: 2))
+    }, openEditedHistory: { records in
+        pushController?(ayuGramHistoryController(context: context, previewRecords: records))
     }, presentInGlobalOverlay: { controller in
         presentInGlobalOverlayImpl?(controller)
     })
@@ -1197,7 +1204,8 @@ private let ayuDeepToggles: [(String, AyuScreenToggle, String, Bool)] = [
     ("musiclinkcards", .musicLinkCards, "Ayu.MusicLinkCards", false),
     ("musicisland", .musicIsland, "Ayu.MusicIsland", false),
     ("applemusic", .appleMusic, "Ayu.AppleMusic", false),
-    ("disableliquidglass", .disableLiquidGlass, "Ayu.DisableLiquidGlass", true)
+    ("disableliquidglass", .disableLiquidGlass, "Ayu.DisableLiquidGlass", true),
+    ("virtualkeyboard", .virtualKeyboard, "Ayu.VirtualKeyboard", true)
 ]
 
 private func ayuDeepTitle(_ key: String, locale: String) -> String {
@@ -1442,7 +1450,7 @@ private let ayuSearchToggleKeywords: [String: [String]] = [
     "repeatMessage": ["повторить", "повтор сообщения", "+1", "repeat"],
     "confirmStickers": ["подтверждение стикеров", "случайно отправил стикер", "stickers confirm"],
     "confirmGifs": ["гифки", "гиф", "gif", "gifs confirm"],
-    "linkedPostMedia": ["медиа постов", "превью поста", "видео в ссылке", "фото в ссылке", "post media", "link media"],
+    "linkedPostMedia": ["превью", "превью медиа", "медиа постов", "превью поста", "видео в ссылке", "фото в ссылке", "preview", "post media", "media preview", "link media"],
     "assistantBubble": ["ии пузырь", "кнопка ии", "ai bubble", "assistant"],
     "chatCopilot": ["копилот", "подсказки ответов", "copilot", "suggestions"],
     "styleLearning": ["стиль письма", "обучение стилю", "writing style", "style learning"],
@@ -1451,6 +1459,7 @@ private let ayuSearchToggleKeywords: [String: [String]] = [
     "aiServerHelp": ["сервер", "server help"],
     "premium": ["премиум", "прем", "локальный премиум", "premium", "local premium"],
     "disableLiquidGlass": ["жидкое стекло", "стекло", "размытие", "liquid glass", "glass", "blur", "ios 26"],
+    "virtualKeyboard": ["клавиатура", "своя клавиатура", "клава", "раскладка", "keyboard", "virtual keyboard"],
     "legacyLayout": ["старый вид настроек", "старое меню", "legacy layout", "old settings"],
     "profileV2": ["новый профиль", "профиль", "profile v2", "new profile"],
     "chatListV2": ["новый список чатов", "список чатов", "chat list v2"],
@@ -1607,16 +1616,13 @@ private func ayuSearchRecords(entries: [AyuScreenEntry], locale: String) -> [Ayu
         let tint: AyuScreenTint
         var page = ayuSearchPage(forSection: entry.section)
         switch entry {
-        case let .toggle(_, _, key, entrySymbol, entryTint, entryTitle, subtitle, _, _):
+        case let .toggle(_, _, key, entrySymbol, entryTint, entryTitle, _, _, _):
             let keyId = String(describing: key)
             id = "toggle." + keyId
             title = entryTitle
             symbol = entrySymbol
             tint = entryTint
             keywords.append(contentsOf: ayuSearchToggleKeywords[keyId] ?? [])
-            if let subtitle {
-                keywords.append(subtitle)
-            }
         case let .link(_, _, link, entrySymbol, entryTint, entryTitle, _):
             let linkId = ayuSearchLinkId(link)
             id = "link." + linkId
@@ -1633,12 +1639,11 @@ private func ayuSearchRecords(entries: [AyuScreenEntry], locale: String) -> [Ayu
                     }
                 }
             }
-        case let .rule(_, rule, entrySymbol, entryTint, entryTitle, subtitle, _, _):
+        case let .rule(_, rule, entrySymbol, entryTint, entryTitle, _, _, _):
             id = "rule." + rule.rawValue
             title = entryTitle
             symbol = entrySymbol
             tint = entryTint
-            keywords.append(subtitle)
         default:
             continue
         }

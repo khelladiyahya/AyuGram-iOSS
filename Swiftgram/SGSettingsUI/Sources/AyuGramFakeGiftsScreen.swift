@@ -15,30 +15,27 @@ import AyuGramProfileExtras
 import GiftStoreScreen
 
 private enum AyuFakeGiftsSection: Int32 {
-    case toggle, mine, search, results
+    case toggle, mine
 }
 
 private enum AyuFakeGiftsEntry: ItemListNodeEntry {
     case toggle(id: Int, section: AyuFakeGiftsSection, title: String, value: Bool)
-    case input(id: Int, section: AyuFakeGiftsSection, text: String, placeholder: String)
-    case action(id: Int, section: AyuFakeGiftsSection, title: String, payload: String)
     case destructive(id: Int, section: AyuFakeGiftsSection, title: String)
     case header(id: Int, section: AyuFakeGiftsSection, text: String)
     case footer(id: Int, section: AyuFakeGiftsSection, text: String)
     case status(id: Int, section: AyuFakeGiftsSection, text: String)
     case mine(id: Int, section: AyuFakeGiftsSection, cells: [AyuGramNftGridCell])
-    case collections(id: Int, section: AyuFakeGiftsSection, cells: [AyuGramNftGridCell])
 
     var section: ItemListSectionId {
         switch self {
-        case let .toggle(_, section, _, _), let .input(_, section, _, _), let .action(_, section, _, _), let .destructive(_, section, _), let .header(_, section, _), let .footer(_, section, _), let .status(_, section, _), let .mine(_, section, _), let .collections(_, section, _):
+        case let .toggle(_, section, _, _), let .destructive(_, section, _), let .header(_, section, _), let .footer(_, section, _), let .status(_, section, _), let .mine(_, section, _):
             return section.rawValue
         }
     }
 
     var stableId: Int {
         switch self {
-        case let .toggle(id, _, _, _), let .input(id, _, _, _), let .action(id, _, _, _), let .destructive(id, _, _), let .header(id, _, _), let .footer(id, _, _), let .status(id, _, _), let .mine(id, _, _), let .collections(id, _, _):
+        case let .toggle(id, _, _, _), let .destructive(id, _, _), let .header(id, _, _), let .footer(id, _, _), let .status(id, _, _), let .mine(id, _, _):
             return id
         }
     }
@@ -54,16 +51,6 @@ private enum AyuFakeGiftsEntry: ItemListNodeEntry {
             return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, icon: ayuGramRowIcon("gift.fill", color: AyuGramRowColor.purple), title: title, value: value, maximumNumberOfLines: 0, sectionId: self.section, style: .blocks, updated: { value in
                 arguments.toggle(value)
             })
-        case let .input(_, _, text, placeholder):
-            return ItemListSingleLineInputItem(presentationData: presentationData, systemStyle: .glass, title: NSAttributedString(), text: text, placeholder: placeholder, type: .regular(capitalization: false, autocorrection: false), returnKeyType: .search, clearType: .always, sectionId: self.section, textUpdated: { value in
-                arguments.updateQuery(value)
-            }, action: {
-                arguments.submit()
-            })
-        case let .action(_, _, title, payload):
-            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, icon: ayuGramRowIcon("arrow.right.circle.fill", color: AyuGramRowColor.blue), title: title, label: "", sectionId: self.section, style: .blocks, action: {
-                arguments.openSlug(payload)
-            })
         case let .destructive(_, _, title):
             return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: title, kind: .destructive, alignment: .natural, sectionId: self.section, style: .blocks, action: {
                 arguments.removeAll()
@@ -78,10 +65,6 @@ private enum AyuFakeGiftsEntry: ItemListNodeEntry {
             return AyuGramNftGridItem(context: arguments.context, presentationData: presentationData, cells: cells, sectionId: self.section, action: { index in
                 arguments.openMine(index)
             })
-        case let .collections(_, _, cells):
-            return AyuGramNftGridItem(context: arguments.context, presentationData: presentationData, cells: cells, sectionId: self.section, action: { index in
-                arguments.openCollection(index)
-            })
         }
     }
 }
@@ -89,21 +72,13 @@ private enum AyuFakeGiftsEntry: ItemListNodeEntry {
 private final class AyuFakeGiftsArguments {
     let context: AccountContext
     let toggle: (Bool) -> Void
-    let updateQuery: (String) -> Void
-    let submit: () -> Void
-    let openSlug: (String) -> Void
     let openMine: (Int) -> Void
-    let openCollection: (Int) -> Void
     let removeAll: () -> Void
 
-    init(context: AccountContext, toggle: @escaping (Bool) -> Void, updateQuery: @escaping (String) -> Void, submit: @escaping () -> Void, openSlug: @escaping (String) -> Void, openMine: @escaping (Int) -> Void, openCollection: @escaping (Int) -> Void, removeAll: @escaping () -> Void) {
+    init(context: AccountContext, toggle: @escaping (Bool) -> Void, openMine: @escaping (Int) -> Void, removeAll: @escaping () -> Void) {
         self.context = context
         self.toggle = toggle
-        self.updateQuery = updateQuery
-        self.submit = submit
-        self.openSlug = openSlug
         self.openMine = openMine
-        self.openCollection = openCollection
         self.removeAll = removeAll
     }
 }
@@ -118,13 +93,6 @@ private final class AyuFakeGiftsHolder {
 
 private func ayuFakeSearchKey(_ value: String) -> String {
     return String(String.UnicodeScalarView(value.lowercased().unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }))
-}
-
-private func ayuFakeCollectible(_ gift: StarGift.Gift) -> Bool {
-    guard let title = gift.title, !title.isEmpty else {
-        return false
-    }
-    return gift.upgradeVariantsCount != nil || (gift.availability?.resale ?? 0) > 0
 }
 
 private func ayuFakeSlugBase(sample: StarGift.UniqueGift?, title: String) -> String {
@@ -238,91 +206,11 @@ public func ayuGramFakeGiftsController(context: AccountContext) -> ViewControlle
     let holder = AyuFakeGiftsHolder()
     let store = AyuGramLocalFakeGifts.shared
     let accountPeerId = context.account.peerId
-    var query = ""
-    var catalog: [StarGift.Gift]?
-    var shown: [StarGift.Gift] = []
     var mine: [StarGift.UniqueGift] = []
-    let updates = ValuePromise<Int>(0, ignoreRepeated: false)
-    var revision = 0
-    let changed: () -> Void = {
-        revision += 1
-        updates.set(revision)
-    }
     var presentImpl: ((ViewController) -> Void)?
-    var pushImpl: ((ViewController) -> Void)?
-
-    holder.disposables.add(store.revisions().start(next: { _ in
-        changed()
-    }))
-    holder.disposables.add(context.engine.payments.keepStarGiftsUpdated().start())
-    holder.disposables.add((context.engine.payments.cachedStarGifts()
-    |> deliverOnMainQueue).start(next: { gifts in
-        guard let gifts else {
-            return
-        }
-        var seen = Set<String>()
-        var result: [StarGift.Gift] = []
-        for gift in gifts {
-            guard case let .generic(value) = gift, ayuFakeCollectible(value), let title = value.title else {
-                continue
-            }
-            let key = ayuFakeSearchKey(title)
-            if seen.contains(key) {
-                continue
-            }
-            seen.insert(key)
-            result.append(value)
-        }
-        catalog = result
-        changed()
-    }))
-
-    func openSlug(_ slug: String) {
-        holder.disposables.add(ayuFakeFetch(context: context, slug: slug, present: { controller in
-            presentImpl?(controller)
-        }, completion: { gift in
-            ayuFakeAdd(context: context, gift: gift, present: { controller in
-                presentImpl?(controller)
-            })
-        }))
-    }
-
-    func filteredCatalog() -> [StarGift.Gift] {
-        guard let catalog else {
-            return []
-        }
-        if AyuGramProfileNft.parseSlug(query) != nil, ayuFakeQuery(query).number == nil {
-            return catalog
-        }
-        let key = ayuFakeSearchKey(ayuFakeQuery(query).name)
-        if key.isEmpty {
-            return catalog
-        }
-        return catalog.filter { ayuFakeSearchKey($0.title ?? "").contains(key) }
-    }
-
-    func numberSlug() -> String? {
-        let parsed = ayuFakeQuery(query)
-        guard let number = parsed.number, !parsed.name.isEmpty, let gift = filteredCatalog().first else {
-            return nil
-        }
-        let slug = ayuFakeSlugBase(sample: nil, title: gift.title ?? "") + "-" + String(number)
-        return AyuGramProfileNft.isValidSlug(slug) ? slug : nil
-    }
 
     let arguments = AyuFakeGiftsArguments(context: context, toggle: { value in
         store.isEnabled = value
-    }, updateQuery: { value in
-        query = value
-        changed()
-    }, submit: {
-        if let slug = numberSlug() {
-            openSlug(slug)
-        } else if let slug = AyuGramProfileNft.parseSlug(query) {
-            openSlug(slug)
-        }
-    }, openSlug: { slug in
-        openSlug(slug)
     }, openMine: { index in
         guard index >= 0, index < mine.count else {
             return
@@ -337,12 +225,6 @@ public func ayuGramFakeGiftsController(context: AccountContext) -> ViewControlle
                 HapticFeedback().tap()
             })
         ]))
-    }, openCollection: { index in
-        guard index >= 0, index < shown.count else {
-            return
-        }
-        let gift = shown[index]
-        pushImpl?(GiftStoreScreen(context: context, peerId: accountPeerId, gift: gift, fakePicker: ayuFakePicker(context: context, gift: gift, holder: holder)))
     }, removeAll: {
         let data = context.sharedContext.currentPresentationData.with { $0 }
         let locale = data.strings.baseLanguageCode
@@ -354,7 +236,7 @@ public func ayuGramFakeGiftsController(context: AccountContext) -> ViewControlle
         ]))
     })
 
-    let signal = combineLatest(context.sharedContext.presentationData, updates.get())
+    let signal = combineLatest(context.sharedContext.presentationData, store.revisions())
     |> deliverOnMainQueue
     |> map { data, _ -> (ItemListControllerState, (ItemListNodeState, AyuFakeGiftsArguments)) in
         let locale = data.strings.baseLanguageCode
@@ -363,44 +245,20 @@ public func ayuGramFakeGiftsController(context: AccountContext) -> ViewControlle
         entries.append(.footer(id: 1, section: .toggle, text: i18n("Ayu.FakeGifts.Info", locale)))
 
         mine = store.gifts(accountPeerId: accountPeerId)
-        if !mine.isEmpty {
+        if mine.isEmpty {
+            entries.append(.header(id: 10, section: .mine, text: i18n("Ayu.FakeGifts.Mine", locale, "0")))
+            entries.append(.status(id: 11, section: .mine, text: i18n("Ayu.NftSearch.Empty", locale)))
+        } else {
             entries.append(.header(id: 10, section: .mine, text: i18n("Ayu.FakeGifts.Mine", locale, "\(mine.count)")))
             let cells = mine.map { gift -> AyuGramNftGridCell in
                 return AyuGramNftGridCell(id: "m" + gift.slug, content: .unique(gift, button: i18n("Ayu.FakeGifts.Remove", locale)), isChecked: true)
             }
-            entries.append(.mine(id: 11, section: .mine, cells: cells))
-            entries.append(.destructive(id: 12, section: .mine, title: i18n("Ayu.FakeGifts.RemoveAll", locale)))
-        }
-
-        entries.append(.input(id: 20, section: .search, text: query, placeholder: i18n("Ayu.FakeGifts.Placeholder", locale)))
-        if let slug = numberSlug() {
-            entries.append(.action(id: 21, section: .search, title: i18n("Ayu.NftSearch.OpenSlug", locale, slug), payload: slug))
-        } else if let slug = AyuGramProfileNft.parseSlug(query) {
-            entries.append(.action(id: 21, section: .search, title: i18n("Ayu.NftSearch.OpenSlug", locale, slug), payload: slug))
-        }
-        entries.append(.footer(id: 22, section: .search, text: i18n("Ayu.FakeGifts.SearchInfo", locale)))
-
-        entries.append(.header(id: 30, section: .results, text: i18n("Ayu.NftSearch.Collections", locale)))
-        if catalog != nil {
-            shown = Array(filteredCatalog().prefix(80))
-            if shown.isEmpty {
-                entries.append(.status(id: 31, section: .results, text: i18n("Ayu.NftSearch.Empty", locale)))
-            } else {
-                let cells = shown.map { gift -> AyuGramNftGridCell in
-                    let total = Int64(gift.availability?.total ?? 0)
-                    let count = total > 0 ? total : (gift.availability?.resale ?? 0)
-                    let label = count > 0 ? i18n("Ayu.NftSearch.Found", locale, presentationStringsFormattedNumber(count, data.dateTimeFormat.groupingSeparator)) : (gift.title ?? "")
-                    return AyuGramNftGridCell(id: "c\(gift.id)", content: .collection(gift, count: label))
-                }
-                entries.append(.collections(id: 32, section: .results, cells: cells))
-            }
-        } else {
-            shown = []
-            entries.append(.status(id: 31, section: .results, text: i18n("Ayu.ProfileExtras.Loading", locale)))
+            entries.append(.mine(id: 12, section: .mine, cells: cells))
+            entries.append(.destructive(id: 13, section: .mine, title: i18n("Ayu.FakeGifts.RemoveAll", locale)))
         }
 
         let state = ItemListControllerState(presentationData: ItemListPresentationData(data), title: .text(i18n("Ayu.FakeGifts.Title", locale)), leftNavigationButton: nil, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: data.strings.Common_Back))
-        let listState = ItemListNodeState(presentationData: ItemListPresentationData(data), entries: entries, style: .blocks, animateChanges: false)
+        let listState = ItemListNodeState(presentationData: ItemListPresentationData(data), entries: entries, style: .blocks, animateChanges: true)
         return (state, (listState, arguments))
     }
     let controller = ItemListController(context: context, state: signal)
@@ -410,8 +268,65 @@ public func ayuGramFakeGiftsController(context: AccountContext) -> ViewControlle
     presentImpl = { [weak controller] next in
         controller?.present(next, in: .window(.root))
     }
-    pushImpl = { [weak controller] next in
-        (controller?.navigationController as? NavigationController)?.pushViewController(next)
-    }
     return controller
+}
+
+private func ayuFakeNumberSlug(query: String, gifts: [StarGift.Gift]) -> String? {
+    let parsed = ayuFakeQuery(query)
+    guard let number = parsed.number, !parsed.name.isEmpty else {
+        return nil
+    }
+    let key = ayuFakeSearchKey(parsed.name)
+    let gift = gifts.first(where: { ayuFakeSearchKey($0.title ?? "") == key }) ?? gifts.first
+    guard let gift else {
+        return nil
+    }
+    let slug = ayuFakeSlugBase(sample: nil, title: gift.title ?? "") + "-" + String(number)
+    return AyuGramProfileNft.isValidSlug(slug) ? slug : nil
+}
+
+private func ayuFakeQuerySlug(query: String, gifts: [StarGift.Gift]) -> String? {
+    if let slug = ayuFakeNumberSlug(query: query, gifts: gifts) {
+        return slug
+    }
+    return AyuGramProfileNft.parseSlug(query)
+}
+
+public func ayuGramFakeGiftsCatalogController(context: AccountContext) -> ViewController {
+    let holder = AyuFakeGiftsHolder()
+    let locale = context.sharedContext.currentPresentationData.with { $0 }.strings.baseLanguageCode
+    let configuration = GiftStoreCatalogConfiguration(
+        title: i18n("Ayu.FakeGifts.Title", locale),
+        placeholder: i18n("Ayu.FakeGifts.SearchPlaceholder", locale),
+        emptyText: i18n("Ayu.NftSearch.Empty", locale),
+        manageTitle: i18n("Ayu.FakeGifts.Manage", locale),
+        subtitle: { count in
+            return i18n("Ayu.FakeGifts.CatalogCount", locale, "\(count)")
+        },
+        queryAction: { query, gifts in
+            guard let slug = ayuFakeQuerySlug(query: query, gifts: gifts) else {
+                return nil
+            }
+            return i18n("Ayu.NftSearch.OpenSlug", locale, slug)
+        },
+        submit: { query, gifts, controller in
+            guard let slug = ayuFakeQuerySlug(query: query, gifts: gifts) else {
+                return
+            }
+            holder.disposables.add(ayuFakeFetch(context: context, slug: slug, present: { next in
+                controller()?.present(next, in: .window(.root))
+            }, completion: { gift in
+                ayuFakeAdd(context: context, gift: gift, present: { next in
+                    controller()?.present(next, in: .window(.root))
+                })
+            }))
+        },
+        makePicker: { gift in
+            return ayuFakePicker(context: context, gift: gift, holder: holder)
+        },
+        manage: { controller in
+            controller()?.push(ayuGramFakeGiftsController(context: context))
+        }
+    )
+    return GiftStoreCatalogScreen(context: context, configuration: configuration)
 }

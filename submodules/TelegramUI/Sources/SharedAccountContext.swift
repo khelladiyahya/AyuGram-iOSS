@@ -3450,7 +3450,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
     public func makeChatQrCodeScreen(context: AccountContext, peer: EnginePeer, threadId: Int64?, temporary: Bool) -> ViewController {
         let controller = QrStudioScreen(context: context, peer: peer, threadId: threadId, temporary: temporary)
         controller.openFakeGifts = {
-            return ayuGramFakeGiftsController(context: context)
+            return ayuGramFakeGiftsCatalogController(context: context)
         }
         return controller
     }
