@@ -835,6 +835,7 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
         
         self.textInputContainerBackgroundView = GlassBackgroundView(frame: CGRect())
         self.textInputContainerBackgroundView.listsShownContentForAccessibility = true
+        self.textInputContainerBackgroundView.ayuReadabilityScrim = true
         
         self.accessoryPanelContainer = UIView()
         self.accessoryPanelContainer.clipsToBounds = !self.legacyChrome

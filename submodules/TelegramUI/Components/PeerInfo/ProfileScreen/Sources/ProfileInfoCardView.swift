@@ -269,7 +269,7 @@ final class ProfileInfoCardView: UIView {
         return self.rowViews[id]
     }
 
-    static let ayuViewerRowIds: Set<String> = ["ayu.dc", "ayu.mutual"]
+    static let ayuViewerRowIds: Set<String> = ["phone", "ayu.dc", "ayu.mutual"]
 
     var ayuViewerRows: [(top: CGFloat, height: CGFloat)] {
         var result: [(top: CGFloat, height: CGFloat)] = []

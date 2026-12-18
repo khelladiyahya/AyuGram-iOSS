@@ -4669,7 +4669,7 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
         strongSelf.backgroundWallpaperNode.solidFill = bubbleFill
         strongSelf.backgroundWallpaperNode.setType(type: backgroundType, theme: item.presentationData.theme, essentialGraphics: graphics, maskMode: strongSelf.backgroundMaskMode, backgroundNode: presentationContext.backgroundNode)
         strongSelf.shadowNode.setType(type: backgroundType, hasWallpaper: hasWallpaper, graphics: graphics)
-        strongSelf.backgroundNode.updateAyuGramEffects(theme: item.presentationData.theme.theme)
+        strongSelf.backgroundNode.updateAyuGramEffects(theme: item.presentationData.theme.theme, bubbleCorners: item.presentationData.chatBubbleCorners)
         
         strongSelf.backgroundType = backgroundType
         

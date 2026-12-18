@@ -238,6 +238,7 @@ public struct ProfileSnapshot: Equatable {
     public var savedMessagesTitle: ProfileSavedMessagesTitle?
     public var ayuFakePhone: String?
     public var ayuExtraRows: [ProfileInfoRow] = []
+    public var ayuViewerActionRows: [ProfileActionRow]?
     public var ayuBadgeKind: String?
     public var ayuBadgePeerId: Int64 = 0
 
@@ -460,6 +461,9 @@ public func profileContent(_ s: ProfileSnapshot) -> ProfileContent {
         actionRows.append(.addToContacts)
     }
     if s.isMyProfile {
+        if let rows = s.ayuViewerActionRows {
+            actionRows = rows
+        }
     } else if let reaction = s.reaction {
         // Opened from a reaction: its rows replace block, report and the encryption key, as today.
         if reaction.canDeleteReaction {

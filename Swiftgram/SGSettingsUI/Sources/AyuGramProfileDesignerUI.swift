@@ -34,6 +34,7 @@ private final class AyuProfileDesignerPanel: UIView {
     private let cornerValue = UILabel()
     private let avatarBlurLabel = UILabel()
     private let avatarBlurSwitch = UISwitch()
+    private let viewerControl: UISegmentedControl
     private let resetAllButton = UIButton(type: .system)
     private let cancelButton = UIButton(type: .system)
     private let saveButton = UIButton(type: .system)
@@ -42,7 +43,7 @@ private final class AyuProfileDesignerPanel: UIView {
     private var observer: NSObjectProtocol?
     private var finished = false
     private let sessionId = AyuGramProfileDesigner.shared.sessionId
-    private var lastRefreshState: (selected: String?, hidden: Bool, alpha: Float, radius: Double, hasDraft: Bool, avatarBlur: Bool, status: String?)?
+    private var lastRefreshState: (selected: String?, hidden: Bool, alpha: Float, radius: Double, hasDraft: Bool, avatarBlur: Bool, status: String?, viewerIsContact: Bool)?
 
     var statusText: String? {
         didSet {
@@ -62,6 +63,7 @@ private final class AyuProfileDesignerPanel: UIView {
         self.accent = theme.list.itemAccentColor
         self.allowsMedia = allowsMedia
         self.blur = UIVisualEffectView(effect: UIBlurEffect(style: theme.overallDarkAppearance ? .systemThickMaterialDark : .systemThickMaterialLight))
+        self.viewerControl = UISegmentedControl(items: [i18n("Ayu.Designer.Viewer.Stranger", locale), i18n("Ayu.Designer.Viewer.Contact", locale)])
         super.init(frame: CGRect())
 
         self.blur.layer.cornerRadius = 24.0
@@ -125,6 +127,13 @@ private final class AyuProfileDesignerPanel: UIView {
         self.avatarBlurSwitch.onTintColor = self.accent
         self.avatarBlurSwitch.addTarget(self, action: #selector(self.avatarBlurChanged), for: .valueChanged)
 
+        self.viewerControl.accessibilityLabel = i18n("Ayu.Designer.Viewer", locale)
+        self.viewerControl.selectedSegmentTintColor = self.accent
+        self.viewerControl.setTitleTextAttributes([.font: ayuUIFont(13.0, .medium), .foregroundColor: primary], for: .normal)
+        self.viewerControl.setTitleTextAttributes([.font: ayuUIFont(13.0, .semibold), .foregroundColor: UIColor.white], for: .selected)
+        self.viewerControl.selectedSegmentIndex = AyuGramProfileDesigner.shared.viewerIsContact ? 1 : 0
+        self.viewerControl.addTarget(self, action: #selector(self.viewerChanged), for: .valueChanged)
+
         self.resetAllButton.setTitle(i18n("Ayu.Designer.ResetAll", locale), for: .normal)
         self.resetAllButton.tintColor = theme.list.itemDestructiveColor
         self.resetAllButton.titleLabel?.font = ayuUIFont(15.0, .medium)
@@ -150,7 +159,7 @@ private final class AyuProfileDesignerPanel: UIView {
             button.titleLabel?.adjustsFontSizeToFitWidth = true
             button.titleLabel?.minimumScaleFactor = 0.65
         }
-        for view in [self.titleLabel, self.mediaButton, self.deleteButton, self.hideButton, self.resetButton, self.opacityIcon, self.opacitySlider, self.cornerLabel, self.cornerSlider, self.cornerValue, self.avatarBlurLabel, self.avatarBlurSwitch, self.resetAllButton, self.cancelButton, self.saveButton] as [UIView] {
+        for view in [self.titleLabel, self.mediaButton, self.deleteButton, self.hideButton, self.resetButton, self.opacityIcon, self.opacitySlider, self.cornerLabel, self.cornerSlider, self.cornerValue, self.avatarBlurLabel, self.avatarBlurSwitch, self.viewerControl, self.resetAllButton, self.cancelButton, self.saveButton] as [UIView] {
             self.blur.contentView.addSubview(view)
         }
 
@@ -186,6 +195,7 @@ private final class AyuProfileDesignerPanel: UIView {
         self.saveButton.isEnabled = !busy
         self.cancelButton.isEnabled = !busy
         self.avatarBlurSwitch.isEnabled = !busy
+        self.viewerControl.isEnabled = !busy
         self.saveButton.setTitle(busy ? "" : i18n("Ayu.Designer.Save", self.locale), for: .normal)
         if busy {
             self.spinner.startAnimating()
@@ -203,10 +213,10 @@ private final class AyuProfileDesignerPanel: UIView {
         let radius = item?.cornerRadius ?? AyuGramProfileLayoutItem.defaultCornerRadius
         let hasDraft = designer.hasChanges || !designer.draft.filter({ !AyuGramProfileDesigner.isSticker($0.key) }).isEmpty
         let status = self.statusText
-        if let last = self.lastRefreshState, last.selected == selected && last.hidden == hidden && abs(last.alpha - alpha) < 0.001 && last.radius == radius && last.hasDraft == hasDraft && last.avatarBlur == designer.blurFromAvatar && last.status == status {
+        if let last = self.lastRefreshState, last.selected == selected && last.hidden == hidden && abs(last.alpha - alpha) < 0.001 && last.radius == radius && last.hasDraft == hasDraft && last.avatarBlur == designer.blurFromAvatar && last.status == status && last.viewerIsContact == designer.viewerIsContact {
             return
         }
-        self.lastRefreshState = (selected, hidden, alpha, radius, hasDraft, designer.blurFromAvatar, status)
+        self.lastRefreshState = (selected, hidden, alpha, radius, hasDraft, designer.blurFromAvatar, status, designer.viewerIsContact)
         let showAvatarBlur = self.allowsMedia && selected == nil
         self.avatarBlurLabel.isHidden = !showAvatarBlur
         self.avatarBlurSwitch.isHidden = !showAvatarBlur
@@ -228,6 +238,15 @@ private final class AyuProfileDesignerPanel: UIView {
             self.resetButton.isEnabled = false
             self.opacitySlider.isEnabled = false
             self.opacitySlider.value = 1.0
+        }
+        let viewerIndex = designer.viewerIsContact ? 1 : 0
+        if self.viewerControl.selectedSegmentIndex != viewerIndex {
+            self.viewerControl.selectedSegmentIndex = viewerIndex
+        }
+        let hideViewer = selected != nil
+        if self.viewerControl.isHidden != hideViewer {
+            self.viewerControl.isHidden = hideViewer
+            self.invalidateIntrinsicContentSize()
         }
         let isSticker = selected.map(AyuGramProfileDesigner.isSticker) ?? false
         self.deleteButton.isHidden = !isSticker
@@ -252,7 +271,7 @@ private final class AyuProfileDesignerPanel: UIView {
     }
 
     override var intrinsicContentSize: CGSize {
-        return CGSize(width: 520.0, height: self.cornerSlider.isHidden ? 148.0 : 190.0)
+        return CGSize(width: 520.0, height: self.cornerSlider.isHidden && self.viewerControl.isHidden ? 148.0 : 190.0)
     }
 
     override func layoutSubviews() {
@@ -277,6 +296,7 @@ private final class AyuProfileDesignerPanel: UIView {
         self.cornerLabel.frame = CGRect(x: inset, y: 90.0, width: labelWidth, height: 30.0)
         self.cornerValue.frame = CGRect(x: bounds.width - inset - 44.0, y: 90.0, width: 44.0, height: 30.0)
         self.cornerSlider.frame = CGRect(x: self.cornerLabel.frame.maxX + 12.0, y: 90.0, width: max(0.0, width - labelWidth - 64.0), height: 30.0)
+        self.viewerControl.frame = CGRect(x: inset, y: 89.0, width: width, height: 32.0)
         let actionsY = bounds.height - 56.0
         let resetWidth = min(110.0, floor(width / 3.0))
         let saveWidth = min(128.0, floor(width * 0.38))
@@ -324,6 +344,10 @@ private final class AyuProfileDesignerPanel: UIView {
         } else {
             designer.reset(selected)
         }
+    }
+
+    @objc private func viewerChanged() {
+        AyuGramProfileDesigner.shared.setViewerIsContact(self.viewerControl.selectedSegmentIndex == 1)
     }
 
     @objc private func avatarBlurChanged() {

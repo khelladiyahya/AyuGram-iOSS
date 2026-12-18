@@ -46,6 +46,7 @@ swift_library(
         "//submodules/AppBundle:AppBundle",
         "//submodules/TelegramUI/Components/Settings/PeerNameColorScreen",
         "//submodules/WallpaperBackgroundNode:WallpaperBackgroundNode",
+        "//submodules/ChatMessageBackground:ChatMessageBackground",
         "//submodules/UndoUI:UndoUI",
         "//submodules/PromptUI:PromptUI",
         "//submodules/ChatImportUI:ChatImportUI",

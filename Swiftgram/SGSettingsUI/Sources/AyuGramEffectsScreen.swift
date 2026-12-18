@@ -9,6 +9,7 @@ import ItemListUI
 import SGItemListUI
 import SGSimpleSettings
 import SGStrings
+import AyuGramEffects
 
 private enum AyuEffectsSection: Int32 {
     case master, background, grain, bubbles, glassClarity, glassBlur, animations, interface
@@ -45,11 +46,13 @@ private enum AyuEffectsTint: Equatable {
 }
 
 private final class AyuEffectsArguments {
+    let context: AccountContext
     let toggle: (AyuEffectsToggle, Bool) -> Void
     let pick: (AyuEffectsPicker) -> Void
     let slide: (AyuEffectsSlider, Int32) -> Void
 
-    init(toggle: @escaping (AyuEffectsToggle, Bool) -> Void, pick: @escaping (AyuEffectsPicker) -> Void, slide: @escaping (AyuEffectsSlider, Int32) -> Void) {
+    init(context: AccountContext, toggle: @escaping (AyuEffectsToggle, Bool) -> Void, pick: @escaping (AyuEffectsPicker) -> Void, slide: @escaping (AyuEffectsSlider, Int32) -> Void) {
+        self.context = context
         self.toggle = toggle
         self.pick = pick
         self.slide = slide
@@ -61,10 +64,13 @@ private enum AyuEffectsEntry: ItemListNodeEntry {
     case toggle(id: Int, section: AyuEffectsSection, key: AyuEffectsToggle, symbol: String, tint: AyuEffectsTint, title: String, subtitle: String?, value: Bool, enabled: Bool)
     case picker(id: Int, section: AyuEffectsSection, key: AyuEffectsPicker, symbol: String, tint: AyuEffectsTint, title: String, label: String, enabled: Bool)
     case slider(id: Int, section: AyuEffectsSection, key: AyuEffectsSlider, value: Int32)
+    case glassPreview(id: Int, section: AyuEffectsSection, tinted: Bool, clarity: Int32, physics: Bool)
     case footer(id: Int, section: AyuEffectsSection, text: String)
 
     var section: ItemListSectionId {
         switch self {
+        case let .glassPreview(_, section, _, _, _):
+            return section.rawValue
         case let .header(_, section, _), let .footer(_, section, _):
             return section.rawValue
         case let .toggle(_, section, _, _, _, _, _, _, _):
@@ -78,6 +84,8 @@ private enum AyuEffectsEntry: ItemListNodeEntry {
 
     var stableId: Int {
         switch self {
+        case let .glassPreview(id, _, _, _, _):
+            return id
         case let .header(id, _, _), let .footer(id, _, _):
             return id
         case let .toggle(id, _, _, _, _, _, _, _, _):
@@ -112,6 +120,8 @@ private enum AyuEffectsEntry: ItemListNodeEntry {
             return SliderPercentageItem(theme: presentationData.theme, strings: presentationData.strings, value: value, sectionId: self.section, systemStyle: .glass, updated: { value in
                 arguments.slide(key, value)
             })
+        case let .glassPreview(_, _, tinted, clarity, physics):
+            return AyuGramGlassBubblesPreviewItem(context: arguments.context, data: presentationData, tinted: tinted, clarity: clarity, physics: physics, sectionId: self.section)
         case let .footer(_, _, text):
             return ItemListTextItem(presentationData: presentationData, text: .plain(text), sectionId: self.section)
         }
@@ -190,13 +200,18 @@ private func ayuEffectsEntries(data: PresentationData, effects: AyuGramEffectsSe
     entries.append(.toggle(id: 510, section: .bubbles, key: .glow, symbol: "light.max", tint: .pink, title: s("Ayu.Effects.BubbleGlow"), subtitle: s("Ayu.Effects.BubbleGlowInfo"), value: effects.bubbleGlow, enabled: on))
     entries.append(.toggle(id: 520, section: .bubbles, key: .glass, symbol: "bubble.left.and.bubble.right.fill", tint: .teal, title: s("Ayu.Effects.GlassBubbles"), subtitle: s("Ayu.Effects.GlassBubblesInfo"), value: effects.glassBubbles, enabled: on))
     if on && effects.glassBubbles {
+        entries.append(.glassPreview(id: 521, section: .bubbles, tinted: effects.glassTinted, clarity: ayuEffectsPercent(effects.glassClarity), physics: effects.glassPhysics))
         entries.append(.picker(id: 522, section: .bubbles, key: .glassStyle, symbol: "circle.lefthalf.filled", tint: .blue, title: s("Ayu.Effects.GlassStyle"), label: s(effects.glassTinted ? "Ayu.Effects.GlassStyle.Tinted" : "Ayu.Effects.GlassStyle.Clear"), enabled: true))
         entries.append(.toggle(id: 524, section: .bubbles, key: .glassPhysics, symbol: "hand.tap.fill", tint: .purple, title: s("Ayu.Effects.GlassPhysics"), subtitle: s("Ayu.Effects.GlassPhysicsInfo"), value: effects.glassPhysics, enabled: true))
         entries.append(.header(id: 530, section: .glassClarity, text: s("Ayu.Effects.GlassClarity")))
         entries.append(.slider(id: 531, section: .glassClarity, key: .glassClarity, value: ayuEffectsPercent(effects.glassClarity)))
-        entries.append(.header(id: 540, section: .glassBlur, text: s("Ayu.Effects.GlassBlur")))
-        entries.append(.slider(id: 541, section: .glassBlur, key: .glassBlur, value: ayuEffectsPercent(effects.glassBlur)))
-        entries.append(.footer(id: 542, section: .glassBlur, text: s("Ayu.Effects.GlassTuneInfo")))
+        if AyuGramNativeBubbleGlassView.isAvailable {
+            entries.append(.footer(id: 532, section: .glassClarity, text: s("Ayu.Effects.GlassTuneInfo")))
+        } else {
+            entries.append(.header(id: 540, section: .glassBlur, text: s("Ayu.Effects.GlassBlur")))
+            entries.append(.slider(id: 541, section: .glassBlur, key: .glassBlur, value: ayuEffectsPercent(effects.glassBlur)))
+            entries.append(.footer(id: 542, section: .glassBlur, text: s("Ayu.Effects.GlassTuneInfo")))
+        }
     }
 
     entries.append(.header(id: 600, section: .animations, text: s("Ayu.Effects.AnimationsSection")))
@@ -243,7 +258,7 @@ public func ayuGramEffectsController(context: AccountContext) -> ViewController 
             NotificationCenter.default.removeObserver(observer)
         }
     }
-    let arguments = AyuEffectsArguments(toggle: { key, value in
+    let arguments = AyuEffectsArguments(context: context, toggle: { key, value in
         AyuGramSettings.shared.updateEffects { effects in
             switch key {
             case .enabled: effects.enabled = value

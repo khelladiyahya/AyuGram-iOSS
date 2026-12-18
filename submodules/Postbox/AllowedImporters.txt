@@ -55,6 +55,7 @@ submodules/TelegramPermissionsUI/Sources/PermissionSplitTest.swift
 submodules/TelegramPresentationData/Sources/ChatControllerBackgroundNode.swift
 submodules/TelegramPresentationData/Sources/MakePresentationTheme.swift
 submodules/TelegramPresentationData/Sources/PresentationData.swift
+submodules/TelegramUI/Components/Chat/ChatMessageBubbleItemNode/Sources/AyuLocalEditBar.swift
 submodules/TelegramUI/Components/Chat/ChatMessageBubbleItemNode/Sources/ChatMessageBubbleItemNode.swift
 submodules/TelegramUI/Components/Chat/ChatRecentActionsController/Sources/ChatRecentActionsHistoryTransition.swift
 submodules/TelegramUI/Components/ChatControllerInteraction/Sources/ChatControllerInteraction.swift
@@ -75,6 +76,7 @@ submodules/TelegramUI/Components/Stories/StoryContainerScreen/Sources/StoryChatC
 submodules/TelegramUI/Components/TelegramAccountAuxiliaryMethods/Sources/TelegramAccountAuxiliaryMethods.swift
 submodules/TelegramUI/Sources/AppDelegate.swift
 submodules/TelegramUI/Sources/AyuMusicPlayer/AyuMusicPlayerController.swift
+submodules/TelegramUI/Sources/Chat/ChatControllerAyuLocalEdit.swift
 submodules/TelegramUI/Sources/ChatController.swift
 submodules/TelegramUI/Sources/ChatControllerContentData.swift
 submodules/TelegramUI/Sources/ChatControllerNode.swift

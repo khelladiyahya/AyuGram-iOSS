@@ -699,6 +699,10 @@
 "Ayu.Effects.BubbleGlowInfo" = "Мягкое свечение цвета акцента вокруг ваших сообщений";
 "Ayu.Effects.GlassBubbles" = "Стеклянные пузыри";
 "Ayu.Effects.GlassBubblesInfo" = "Жидкое стекло в оттенке обоев: светлее на тёмных обоях, темнее на светлых";
+"Ayu.Effects.GlassBubblesPreview.Incoming" = "Зажми и потяни меня 👆";
+"Ayu.Effects.GlassBubblesPreview.Outgoing" = "Это настоящее системное Liquid Glass ✨";
+"Ayu.Effects.GlassBubblesPreview.Caption" = "Превью на обоях твоих чатов";
+"Ayu.Effects.GlassBubblesPreview.CaptionPhysics" = "Превью на обоях твоих чатов · зажми и потяни пузырь";
 "Ayu.Effects.AnimationsSection" = "Анимации";
 "Ayu.Effects.DeleteStyle" = "Удаление";
 "Ayu.Effects.Delete.Standard" = "Стандартное";
@@ -1304,6 +1308,9 @@
 "Ayu.Designer.Title" = "Дизайнер профиля";
 "Ayu.Designer.Hint" = "Нажми на элемент профиля";
 "Ayu.Designer.ResetAll" = "Сбросить всё";
+"Ayu.Designer.Viewer" = "Как видят";
+"Ayu.Designer.Viewer.Stranger" = "Не в контактах";
+"Ayu.Designer.Viewer.Contact" = "В контактах";
 "Ayu.Designer.Cancel" = "Отмена";
 "Ayu.Designer.Save" = "Сохранить";
 "Ayu.Designer.Saved" = "Раскладка профиля сохранена";

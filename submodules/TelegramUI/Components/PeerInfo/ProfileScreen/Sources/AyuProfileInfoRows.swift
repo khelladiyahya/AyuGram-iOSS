@@ -1,5 +1,6 @@
 import Foundation
 import UIKit
+import SwiftSignalKit
 import TelegramCore
 import TelegramPresentationData
 import TelegramStringFormatting
@@ -86,6 +87,29 @@ private func ayuProfileRegDateText(data: PeerInfoScreenData, context: AccountCon
     return text.isEmpty ? nil : text
 }
 
+private func ayuViewerVisibility(_ settings: SelectivePrivacySettings) -> AyuGramViewerVisibility {
+    switch settings {
+    case .enableEveryone:
+        return .everyone
+    case .enableContacts:
+        return .contacts
+    case .disableEveryone:
+        return .nobody
+    }
+}
+
+private func ayuRequestDesignerViewerPrivacy(context: AccountContext) {
+    let designer = AyuGramProfileDesigner.shared
+    guard let session = designer.claimViewerPrivacyRequest() else {
+        return
+    }
+    let _ = (context.engine.privacy.requestAccountPrivacySettings()
+    |> take(1)
+    |> deliverOnMainQueue).startStandalone(next: { settings in
+        designer.setViewerPrivacy(AyuGramViewerPrivacy(phone: ayuViewerVisibility(settings.phoneNumber), birthday: ayuViewerVisibility(settings.birthday), bio: ayuViewerVisibility(settings.bio)), session: session)
+    })
+}
+
 extension ProfileSnapshot {
     mutating func ayuApplyInfoExtras(data: PeerInfoScreenData, context: AccountContext, presentationData: PresentationData) {
         if let peer = data.peer {
@@ -99,12 +123,28 @@ extension ProfileSnapshot {
         let strings = presentationData.strings
         let languageCode = strings.baseLanguageCode
         let settings = SGSimpleSettings.shared
+        let designer = AyuGramProfileDesigner.shared
+        let isDesigning = self.isMyProfile && designer.isActive(peerId: ayuGramRawPeerId(peer.id))
         var isMutualContact = false
         if case let .user(user) = peer {
-            if self.isMyProfile && settings.hidePhoneInSettings {
+            if isDesigning {
+                ayuRequestDesignerViewerPrivacy(context: context)
+                self.ayuViewerActionRows = designer.viewerIsContact ? [] : [.addToContacts, .block]
+                let privacy = designer.viewerPrivacy
+                if !designer.viewerSees(privacy?.phone) {
+                    self.phone = nil
+                }
+                if !designer.viewerSees(privacy?.birthday) {
+                    self.birthday = nil
+                }
+                let telegramBio = (data.cachedData as? CachedUserData)?.about
+                if let about = self.about, about == telegramBio, !designer.viewerSees(privacy?.bio) {
+                    self.about = nil
+                }
+            } else if self.isMyProfile && settings.hidePhoneInSettings {
                 self.phone = nil
             }
-            isMutualContact = user.flags.contains(.mutualContact)
+            isMutualContact = isDesigning ? designer.viewerIsContact : user.flags.contains(.mutualContact)
             if let entry = ayuGramProfileEntry(peerId: user.id, refresh: false) {
                 let realNumber = user.phone.flatMap { AyuGramProfileEntry.normalizeNumber($0) }
                 if let number = entry.number, !number.isEmpty, number != realNumber {
@@ -123,13 +163,12 @@ extension ProfileSnapshot {
                 }
             }
         }
-        let isDesigning = self.isMyProfile && AyuGramProfileDesigner.shared.isActive(peerId: ayuGramRawPeerId(peer.id))
         var rows: [ProfileInfoRow] = []
         if settings.showProfileId {
             let idText = ayuProfileIdText(peer)
             rows.append(.ayuValue(key: "id", label: "ID", value: idText, copy: idText))
         }
-        if settings.showDC, !isDesigning, let row = ayuProfileDcRow(data: data, context: context, strings: strings) {
+        if settings.showDC, let row = ayuProfileDcRow(data: data, context: context, strings: strings) {
             rows.append(row)
         }
         if settings.showCreationDate, let timestamp = data.channelCreationTimestamp {
@@ -139,7 +178,7 @@ extension ProfileSnapshot {
         if settings.showRegDate, let text = ayuProfileRegDateText(data: data, context: context, strings: strings) {
             rows.append(.ayuValue(key: "regDate", label: i18n("Chat.RegDate", languageCode), value: text, copy: text))
         }
-        if isMutualContact && !isDesigning {
+        if isMutualContact {
             rows.append(.ayuValue(key: "mutual", label: "", value: i18n("MutualContact.Label", languageCode), copy: nil))
         }
         self.ayuExtraRows = rows

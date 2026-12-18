@@ -87,6 +87,10 @@ public class ChatMessageBackground: ASDisplayNode {
     private var ayuGramGlassPortal: PortalView?
     private weak var ayuGramGlassPortalSource: WallpaperBackgroundNode?
     private var ayuGramGlassFillApplied = false
+    private var ayuGramBubbleCorners: PresentationChatBubbleCorners?
+    private var ayuGramNativeGlassView: AyuGramNativeBubbleGlassView?
+    private var ayuGramNativeGlassIncoming = false
+    private var ayuGramNativeGlassApplied = false
     
     public var customHighlightColor: UIColor? {
         didSet {
@@ -152,6 +156,9 @@ public class ChatMessageBackground: ASDisplayNode {
                 transition.updateFrame(view: portal.view, frame: localFrame)
             }
         }
+        if let nativeGlassView = self.ayuGramNativeGlassView {
+            transition.updateFrame(view: nativeGlassView, frame: AyuGramNativeBubbleGlassView.bodyFrame(imageFrame: imageFrame, incoming: self.ayuGramNativeGlassIncoming))
+        }
         self.updateTearMask(size: size, animation: .None)
     }
 
@@ -181,6 +188,9 @@ public class ChatMessageBackground: ASDisplayNode {
             if let portal = self.ayuGramGlassPortal {
                 transition.animator.updateFrame(layer: portal.view.layer, frame: localFrame, completion: nil)
             }
+        }
+        if let nativeGlassView = self.ayuGramNativeGlassView {
+            transition.animator.updateFrame(layer: nativeGlassView.layer, frame: AyuGramNativeBubbleGlassView.bodyFrame(imageFrame: imageFrame, incoming: self.ayuGramNativeGlassIncoming), completion: nil)
         }
         self.updateTearMask(size: size, animation: transition)
     }
@@ -466,7 +476,8 @@ public class ChatMessageBackground: ASDisplayNode {
             self.ayuGramGlassHighlightView?.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.3)
             self.ayuGramGlassTintView?.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.3)
             self.ayuGramGlassBlurView?.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.3)
-            
+            self.ayuGramNativeGlassView?.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.3)
+
             let sourceViewFrame = sourceView.frame
 
             self.view.addSubview(sourceView)
@@ -485,8 +496,11 @@ public class ChatMessageBackground: ASDisplayNode {
 }
 
 extension ChatMessageBackground: AyuGramBubbleEffectsHost {
-    public func updateAyuGramEffects(theme: PresentationTheme) {
+    public func updateAyuGramEffects(theme: PresentationTheme, bubbleCorners: PresentationChatBubbleCorners? = nil) {
         self.ayuGramTheme = theme
+        if let bubbleCorners {
+            self.ayuGramBubbleCorners = bubbleCorners
+        }
         if !self.ayuGramIsRegistered {
             self.ayuGramIsRegistered = true
             AyuGramBubbleEffects.register(self)
@@ -520,6 +534,7 @@ extension ChatMessageBackground: AyuGramBubbleEffectsHost {
             }
         }
         let glass = settings.activeGlassBubbles && mask != nil
+        let native = glass && AyuGramNativeBubbleGlassView.isAvailable
         let glow = settings.activeBubbleGlow && isOutgoing && mask != nil
 
         let imageFrame = self.imageFrame ?? CGRect(origin: CGPoint(), size: self.bounds.size).insetBy(dx: -1.0, dy: -1.0)
@@ -550,7 +565,7 @@ extension ChatMessageBackground: AyuGramBubbleEffectsHost {
         if glass {
             _ = self.view
         }
-        let glassStyle: AyuGramWallpaperTint.Glass? = glass ? AyuGramBubbleEffects.glass(wallpaperNode: self.backgroundNode, fallbackIsDark: theme.overallDarkAppearance) : nil
+        let glassStyle: AyuGramWallpaperTint.Glass? = glass && !native ? AyuGramBubbleEffects.glass(wallpaperNode: self.backgroundNode, fallbackIsDark: theme.overallDarkAppearance) : nil
 
         var highlightImage: UIImage?
         var tintImage: UIImage?
@@ -600,17 +615,68 @@ extension ChatMessageBackground: AyuGramBubbleEffectsHost {
             highlightView.removeFromSuperview()
         }
 
-        self.ayuGramUpdateGlassBlur(mask: glass ? mask : nil, frame: imageFrame)
+        self.ayuGramUpdateGlassBlur(mask: glass && !native ? mask : nil, frame: imageFrame)
+        self.ayuGramUpdateNativeGlass(enabled: native, theme: theme, imageFrame: imageFrame)
 
         if glass || glass != self.ayuGramGlassFillApplied {
             self.ayuGramGlassFillApplied = glass
-            let fillAlpha = glass ? AyuGramBubbleEffects.glassFillAlpha : 1.0
+            let fillAlpha = glass ? (native ? 0.0 : AyuGramBubbleEffects.glassFillAlpha) : 1.0
             if let imageView = self.imageView, imageView.alpha != fillAlpha {
                 imageView.alpha = fillAlpha
             }
         }
 
-        self.backdropNode?.setAyuGramGlass(glass)
+        if native != self.ayuGramNativeGlassApplied {
+            self.ayuGramNativeGlassApplied = native
+            self.outlineImageNode.alpha = native ? 0.0 : 1.0
+        }
+
+        self.backdropNode?.setAyuGramGlass(glass, native: native)
+    }
+
+    private func ayuGramUpdateNativeGlass(enabled: Bool, theme: PresentationTheme, imageFrame: CGRect) {
+        var incoming = false
+        var bubble: PresentationThemeBubbleColorComponents?
+        if enabled, let type = self.type {
+            switch type {
+            case .none:
+                break
+            case .incoming:
+                incoming = true
+                bubble = self.hasWallpaper == true ? theme.chat.message.incoming.bubble.withWallpaper : theme.chat.message.incoming.bubble.withoutWallpaper
+            case .outgoing:
+                bubble = self.hasWallpaper == true ? theme.chat.message.outgoing.bubble.withWallpaper : theme.chat.message.outgoing.bubble.withoutWallpaper
+            }
+        }
+        guard let bubble, let type = self.type, let corners = ayuGramGlassCorners(type: type, bubbleCorners: self.ayuGramBubbleCorners ?? PresentationChatBubbleCorners(mainRadius: 16.0, auxiliaryRadius: 8.0, mergeBubbleCorners: true)) else {
+            if let nativeGlassView = self.ayuGramNativeGlassView {
+                self.ayuGramNativeGlassView = nil
+                nativeGlassView.removeFromSuperview()
+            }
+            return
+        }
+        let nativeGlassView: AyuGramNativeBubbleGlassView
+        if let current = self.ayuGramNativeGlassView {
+            nativeGlassView = current
+        } else {
+            nativeGlassView = AyuGramNativeBubbleGlassView(frame: CGRect())
+            self.ayuGramNativeGlassView = nativeGlassView
+            if let glowView = self.ayuGramGlowView, glowView.superview === self.view {
+                self.view.insertSubview(nativeGlassView, aboveSubview: glowView)
+            } else {
+                self.view.insertSubview(nativeGlassView, at: 0)
+            }
+        }
+        if let glowView = self.ayuGramGlowView, glowView.superview === self.view, let glowIndex = self.view.subviews.firstIndex(of: glowView), let glassIndex = self.view.subviews.firstIndex(of: nativeGlassView), glassIndex < glowIndex {
+            self.view.insertSubview(nativeGlassView, aboveSubview: glowView)
+        }
+        self.ayuGramNativeGlassIncoming = incoming
+        let bodyFrame = AyuGramNativeBubbleGlassView.bodyFrame(imageFrame: imageFrame, incoming: incoming)
+        if nativeGlassView.frame != bodyFrame {
+            nativeGlassView.frame = bodyFrame
+        }
+        let tint = AyuGramNativeBubbleGlassView.tint(fillColors: bubble.fill, fallback: theme.list.itemAccentColor)
+        nativeGlassView.update(tint: tint, tinted: AyuGramBubbleEffects.glassTinted, isDark: theme.overallDarkAppearance, corners: corners)
     }
 
     private func ayuGramUpdateGlassBlur(mask: UIImage?, frame: CGRect) {
@@ -779,6 +845,49 @@ public final class ChatMessageShadowNode: ASDisplayNode {
 
 private let maskInset: CGFloat = 1.0
 
+public func ayuGramGlassCorners(type: ChatMessageBackgroundType, bubbleCorners: PresentationChatBubbleCorners) -> AyuGramBubbleGlassCorners? {
+    let incoming: Bool
+    let mergeType: ChatMessageBackgroundMergeType
+    switch type {
+    case .none:
+        return nil
+    case let .incoming(value):
+        incoming = true
+        mergeType = value
+    case let .outgoing(value):
+        incoming = false
+        mergeType = value
+    }
+    let neighbors: MessageBubbleImageNeighbors
+    switch mergeType {
+    case .None:
+        neighbors = .none
+    case let .Top(side):
+        neighbors = .top(side: side)
+    case .Bottom:
+        neighbors = .bottom
+    case .Both:
+        neighbors = .both
+    case .Side:
+        neighbors = .side
+    case .Extracted:
+        neighbors = .extracted
+    }
+    let maxRadius = bubbleCorners.mainRadius
+    let minRadius = (bubbleCorners.mergeBubbleCorners && maxRadius >= 10.0) ? bubbleCorners.auxiliaryRadius : bubbleCorners.mainRadius
+    let arguments = messageBubbleArguments(maxCornerRadius: maxRadius, minCornerRadius: minRadius, incoming: incoming, neighbors: neighbors)
+    var corners = AyuGramBubbleGlassCorners(topLeft: arguments.topLeftRadius, topRight: arguments.topRightRadius, bottomLeft: arguments.bottomLeftRadius, bottomRight: arguments.bottomRightRadius)
+    if arguments.drawTail && bubbleCorners.bubbleMode {
+        let tailCorner = min(minRadius, 6.0)
+        if incoming {
+            corners.bottomLeft = tailCorner
+        } else {
+            corners.bottomRight = tailCorner
+        }
+    }
+    return corners
+}
+
 public func bubbleMaskForType(_ type: ChatMessageBackgroundType, graphics: PrincipalThemeEssentialGraphics) -> UIImage? {
     let image: UIImage?
     switch type {
@@ -871,6 +980,7 @@ public final class ChatMessageBubbleBackdrop: ASDisplayNode {
     private var tearBands: [BubbleTearBand] = []
 
     private var ayuGramGlassEnabled = false
+    private var ayuGramGlassNative = false
     private var ayuGramGlassPortal: PortalView?
     private weak var ayuGramGlassPortalSource: WallpaperBackgroundNode?
 
@@ -988,19 +1098,21 @@ public final class ChatMessageBubbleBackdrop: ASDisplayNode {
         }
     }
 
-    public func setAyuGramGlass(_ enabled: Bool) {
+    public func setAyuGramGlass(_ enabled: Bool, native: Bool = false) {
         if !enabled && !self.ayuGramGlassEnabled {
             return
         }
         self.ayuGramGlassEnabled = enabled
+        self.ayuGramGlassNative = enabled && native
         self.ayuGramApplyGlass()
     }
 
     private func ayuGramApplyGlass() {
         let enabled = self.ayuGramGlassEnabled
+        let native = self.ayuGramGlassNative
 
         if let backgroundContent = self.backgroundContent {
-            let alpha: CGFloat = enabled ? AyuGramBubbleEffects.glassFillAlpha : 1.0
+            let alpha: CGFloat = enabled ? (native ? 0.0 : AyuGramBubbleEffects.glassFillAlpha) : 1.0
             if backgroundContent.alpha != alpha {
                 backgroundContent.alpha = alpha
             }
@@ -1013,7 +1125,7 @@ public final class ChatMessageBubbleBackdrop: ASDisplayNode {
         default:
             hasShape = false
         }
-        let wantsPortal = enabled && hasShape && self.maskView != nil && !self.overrideMask
+        let wantsPortal = enabled && !native && hasShape && self.maskView != nil && !self.overrideMask
 
         if let portal = self.ayuGramGlassPortal, !wantsPortal || self.ayuGramGlassPortalSource == nil || self.ayuGramGlassPortalSource !== self.backgroundNode {
             self.ayuGramGlassPortal = nil

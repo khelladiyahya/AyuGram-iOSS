@@ -654,6 +654,15 @@ public class GlassBackgroundView: UIView {
     private var ayuLastSize: CGSize?
     private var ayuFillView: UIView?
     private var ayuFillClippingContext: ClippingShapeContext?
+    private var ayuScrimView: UIView?
+    private var ayuScrimClippingContext: ClippingShapeContext?
+    public var ayuReadabilityScrim: Bool = false {
+        didSet {
+            if self.ayuReadabilityScrim != oldValue {
+                self.ayuGlassLevelChanged()
+            }
+        }
+    }
     /// The shape the legacy shadow image was drawn for (the clamped radii for a custom one).
     private var shadowImageShape: Shape?
 
@@ -835,6 +844,22 @@ public class GlassBackgroundView: UIView {
             return fillColor.withAlphaComponent(fillColor.cgColor.alpha * GlassBackgroundView.ayuLowFactor(level: level))
         }
         return GlassBackgroundView.ayuMix(fillColor, GlassBackgroundView.ayuPlasticColor(isDark: isDark), fraction: GlassBackgroundView.ayuPlasticFactor(level: level), targetAlpha: 0.96)
+    }
+    
+    static func ayuLowFillAlpha(level: CGFloat) -> CGFloat {
+        if level >= 0.45 {
+            return 0.0
+        }
+        let fraction = max(0.0, min(1.0, (level - 0.05) / 0.4))
+        return pow(fraction, 1.1) * 0.36
+    }
+    
+    static func ayuScrimAlpha(level: CGFloat) -> CGFloat {
+        if level >= 0.4 {
+            return 0.0
+        }
+        let fraction = max(0.0, min(1.0, (0.4 - level) / 0.35))
+        return pow(fraction, 0.8) * 0.5
     }
     
     static func ayuNativeBlurRadius(level: CGFloat) -> CGFloat? {
@@ -1138,46 +1163,53 @@ public class GlassBackgroundView: UIView {
     }
 
     private func ayuUpdateFill(size: CGSize, shape: Shape, isDark: Bool, tintColor: TintColor, isVisible: Bool, level: CGFloat, transition: ComponentTransition) {
-        var alpha: CGFloat = 0.0
+        var fillAlpha: CGFloat = 0.0
         if self.nativeView != nil {
             if case .custom = tintColor.kind {
             } else {
-                alpha = GlassBackgroundView.ayuFillAlpha(level: level)
+                fillAlpha = max(GlassBackgroundView.ayuFillAlpha(level: level), GlassBackgroundView.ayuLowFillAlpha(level: level))
             }
         }
+        let scrimAlpha = self.ayuReadabilityScrim ? GlassBackgroundView.ayuScrimAlpha(level: level) : 0.0
+        let overlayShape: Shape
+        switch shape {
+        case let .roundedRect(cornerRadius):
+            overlayShape = .roundedRect(cornerRadius: min(cornerRadius, min(size.width, size.height) * 0.5))
+        case let .customRoundedRect(cornerRadii):
+            overlayShape = .customRoundedRect(cornerRadii: GlassBackgroundView.clampedCornerRadii(size: size, cornerRadii: cornerRadii))
+        }
+        self.ayuUpdateOverlay(view: &self.ayuFillView, clippingContext: &self.ayuFillClippingContext, color: GlassBackgroundView.ayuPlasticColor(isDark: isDark), alpha: fillAlpha, index: 0, size: size, shape: overlayShape, isVisible: isVisible, transition: transition)
+        self.ayuUpdateOverlay(view: &self.ayuScrimView, clippingContext: &self.ayuScrimClippingContext, color: isDark ? UIColor.black : UIColor.white, alpha: scrimAlpha, index: self.ayuFillView == nil ? 0 : 1, size: size, shape: overlayShape, isVisible: isVisible, transition: transition)
+    }
+    
+    private func ayuUpdateOverlay(view: inout UIView?, clippingContext: inout ClippingShapeContext?, color: UIColor, alpha: CGFloat, index: Int, size: CGSize, shape: Shape, isVisible: Bool, transition: ComponentTransition) {
         if alpha <= 0.0 {
-            if let fillView = self.ayuFillView {
-                self.ayuFillView = nil
-                self.ayuFillClippingContext = nil
-                fillView.removeFromSuperview()
+            if let current = view {
+                view = nil
+                clippingContext = nil
+                current.removeFromSuperview()
             }
             return
         }
-        let fillView: UIView
-        var fillTransition = transition
-        if let current = self.ayuFillView {
-            fillView = current
+        let overlayView: UIView
+        var overlayTransition = transition
+        if let current = view {
+            overlayView = current
         } else {
-            fillView = UIView()
-            fillView.isUserInteractionEnabled = false
-            self.ayuFillView = fillView
-            self.ayuFillClippingContext = ClippingShapeContext(view: fillView)
-            fillTransition = .immediate
+            overlayView = UIView()
+            overlayView.isUserInteractionEnabled = false
+            view = overlayView
+            clippingContext = ClippingShapeContext(view: overlayView)
+            overlayTransition = .immediate
         }
-        if fillView.superview !== self.contentView || self.contentView.subviews.first !== fillView {
-            self.contentView.insertSubview(fillView, at: 0)
+        let subviews = self.contentView.subviews
+        if overlayView.superview !== self.contentView || index >= subviews.count || subviews[index] !== overlayView {
+            self.contentView.insertSubview(overlayView, at: min(index, subviews.count))
         }
-        fillView.backgroundColor = GlassBackgroundView.ayuPlasticColor(isDark: isDark)
-        let fillShape: Shape
-        switch shape {
-        case let .roundedRect(cornerRadius):
-            fillShape = .roundedRect(cornerRadius: min(cornerRadius, min(size.width, size.height) * 0.5))
-        case let .customRoundedRect(cornerRadii):
-            fillShape = .customRoundedRect(cornerRadii: GlassBackgroundView.clampedCornerRadii(size: size, cornerRadii: cornerRadii))
-        }
-        self.ayuFillClippingContext?.update(shape: fillShape, size: size, transition: fillTransition)
-        fillTransition.setFrame(view: fillView, frame: CGRect(origin: CGPoint(), size: size))
-        fillTransition.setAlpha(view: fillView, alpha: isVisible ? alpha : 0.0)
+        overlayView.backgroundColor = color
+        clippingContext?.update(shape: shape, size: size, transition: overlayTransition)
+        overlayTransition.setFrame(view: overlayView, frame: CGRect(origin: CGPoint(), size: size))
+        overlayTransition.setAlpha(view: overlayView, alpha: isVisible ? alpha : 0.0)
     }
     
     private func applyNativeBlurRadius() {

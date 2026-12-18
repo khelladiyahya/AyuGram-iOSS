@@ -838,7 +838,7 @@ public final class ProfileScreen: ViewControllerComponentContainer, PeerInfoScre
             for slot in designer.removedStickers {
                 stickers.removeValue(forKey: slot)
             }
-            return AyuProfileDesignInfo(layout: designer.draft, designing: true, avatarScale: avatarScale, titleScale: titleScale, stickers: stickers)
+            return AyuProfileDesignInfo(layout: designer.draft, designing: true, avatarScale: avatarScale, titleScale: titleScale, stickers: stickers, viewerRevision: designer.viewerRevision)
         }
         return AyuProfileDesignInfo(layout: style?.layout ?? [:], designing: false, avatarScale: avatarScale, titleScale: titleScale, stickers: stickers)
     }

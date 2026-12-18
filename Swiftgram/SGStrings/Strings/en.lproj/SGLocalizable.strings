@@ -704,6 +704,10 @@
 "Ayu.Effects.BubbleGlowInfo" = "Soft accent-coloured glow around your messages";
 "Ayu.Effects.GlassBubbles" = "Glass Bubbles";
 "Ayu.Effects.GlassBubblesInfo" = "Liquid glass tinted by your wallpaper: lighter on dark wallpapers, darker on light ones";
+"Ayu.Effects.GlassBubblesPreview.Incoming" = "Press and pull me 👆";
+"Ayu.Effects.GlassBubblesPreview.Outgoing" = "This is the real system Liquid Glass ✨";
+"Ayu.Effects.GlassBubblesPreview.Caption" = "Preview on your chat wallpaper";
+"Ayu.Effects.GlassBubblesPreview.CaptionPhysics" = "Preview on your chat wallpaper · press and drag a bubble";
 "Ayu.Effects.AnimationsSection" = "Animations";
 "Ayu.Effects.DeleteStyle" = "Deleting";
 "Ayu.Effects.Delete.Standard" = "Standard";
@@ -1309,6 +1313,9 @@
 "Ayu.Designer.Title" = "Profile designer";
 "Ayu.Designer.Hint" = "Tap an element of the profile";
 "Ayu.Designer.ResetAll" = "Reset all";
+"Ayu.Designer.Viewer" = "Viewed by";
+"Ayu.Designer.Viewer.Stranger" = "Not a contact";
+"Ayu.Designer.Viewer.Contact" = "Contact";
 "Ayu.Designer.Cancel" = "Cancel";
 "Ayu.Designer.Save" = "Save";
 "Ayu.Designer.Saved" = "Profile layout saved";

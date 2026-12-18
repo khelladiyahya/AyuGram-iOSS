@@ -38,7 +38,8 @@ private enum AyuAppearanceEntry: ItemListNodeEntry {
             return AyuGramAppearancePreviewItem(data: presentationData, scope: scope, settings: settings, sectionId: section)
         case let .setting(value): return value.item(presentationData: presentationData, arguments: arguments)
         case let .glassPreview(level):
-            return AyuGramGlassPreviewItem(data: presentationData, level: level, sectionId: self.section)
+            let args = arguments as! SGItemListArguments<AyuAppearanceToggle, AyuAppearanceSlider, AyuAppearanceUnused, AyuAppearanceAction, AyuAppearanceAction>
+            return AyuGramGlassPreviewItem(context: args.context, data: presentationData, level: level, sectionId: self.section)
         case let .direction(bearing):
             return AyuGramParticleDirectionItem(data: presentationData, direction: bearing, sectionId: self.section, updated: { value in
                 AyuGramAppearance.shared.update { $0.particleDirection = value }

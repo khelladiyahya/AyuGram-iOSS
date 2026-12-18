@@ -819,6 +819,10 @@
 "Ayu.Effects.BubbleGlowInfo" = "М'яке світіння кольору акценту навколо ваших повідомлень";
 "Ayu.Effects.GlassBubbles" = "Скляні бульбашки";
 "Ayu.Effects.GlassBubblesInfo" = "Рідке скло у відтінку шпалер: світліше на темних шпалерах, темніше на світлих";
+"Ayu.Effects.GlassBubblesPreview.Incoming" = "Затисни й потягни мене 👆";
+"Ayu.Effects.GlassBubblesPreview.Outgoing" = "Це справжнє системне Liquid Glass ✨";
+"Ayu.Effects.GlassBubblesPreview.Caption" = "Превʼю на шпалерах твоїх чатів";
+"Ayu.Effects.GlassBubblesPreview.CaptionPhysics" = "Превʼю на шпалерах твоїх чатів · затисни й потягни бульбашку";
 "Ayu.Effects.AnimationsSection" = "Анімації";
 "Ayu.Effects.DeleteStyle" = "Видалення";
 "Ayu.Effects.Delete.Standard" = "Стандартне";

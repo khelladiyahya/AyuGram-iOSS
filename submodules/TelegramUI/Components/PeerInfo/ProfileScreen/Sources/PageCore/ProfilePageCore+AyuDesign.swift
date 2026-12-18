@@ -22,6 +22,7 @@ struct AyuProfileDesignInfo: Equatable {
     let avatarScale: CGFloat
     let titleScale: CGFloat
     let stickers: [String: AyuProfileStickerSource]
+    var viewerRevision: Int = 0
 
     var isEmpty: Bool {
         return !self.designing && self.layout.isEmpty && self.avatarScale == 1.0 && self.titleScale == 1.0 && self.stickers.isEmpty
@@ -282,7 +283,7 @@ extension ProfilePageCore {
                 self.ayuRefreshDesignInfo()
                 let current = self.ayuDesigner.info
                 if previous?.designing == true || current?.designing == true {
-                    if previous?.designing != current?.designing {
+                    if previous?.designing != current?.designing || previous?.viewerRevision != current?.viewerRevision {
                         self.ayuDesigner.lastHeaderSignature = nil
                     }
                     self.ayuScheduleDesignerFastPass()
@@ -466,11 +467,11 @@ extension ProfilePageCore {
     }
 
     private func ayuStickerShift(_ geometry: AyuProfileStickerGeometry) -> CGFloat {
-        guard let info = self.ayuDesigner.info, !info.designing, let card = self.host?.pageCoreAyuDesignCards["info"] as? ProfileInfoCardView else {
+        guard let info = self.ayuDesigner.info, let card = self.host?.pageCoreAyuDesignCards["info"] as? ProfileInfoCardView else {
             return 0.0
         }
         var shift: CGFloat = 0.0
-        if let expansion = card.ayuExpansion {
+        if !info.designing, let expansion = card.ayuExpansion {
             let top = card.convert(CGPoint(x: 0.0, y: expansion.top), to: self.pageContentView).y
             if geometry.center.y > top {
                 shift += expansion.extra

@@ -40,6 +40,24 @@ public struct AyuGramProfileStickerPreview: Equatable {
     }
 }
 
+public enum AyuGramViewerVisibility: Equatable {
+    case everyone
+    case contacts
+    case nobody
+}
+
+public struct AyuGramViewerPrivacy: Equatable {
+    public var phone: AyuGramViewerVisibility
+    public var birthday: AyuGramViewerVisibility
+    public var bio: AyuGramViewerVisibility
+
+    public init(phone: AyuGramViewerVisibility, birthday: AyuGramViewerVisibility, bio: AyuGramViewerVisibility) {
+        self.phone = phone
+        self.birthday = birthday
+        self.bio = bio
+    }
+}
+
 public final class AyuGramProfileDesigner {
     public static let shared = AyuGramProfileDesigner()
     public static let didChange = Notification.Name("AyuGram.ProfileDesigner.didChange")
@@ -116,6 +134,10 @@ public final class AyuGramProfileDesigner {
     public private(set) var sessionId = UUID()
     public private(set) var saving = false
     public private(set) var hasPublishedMedia = false
+    public private(set) var viewerIsContact = false
+    public private(set) var viewerPrivacy: AyuGramViewerPrivacy?
+    public private(set) var viewerRevision = 0
+    private var viewerPrivacySession: UUID?
     public var selected: String? {
         didSet {
             if oldValue != self.selected {
@@ -152,7 +174,48 @@ public final class AyuGramProfileDesigner {
         self.original = layout
         self.selected = nil
         self.removedStickers = []
+        self.viewerIsContact = false
+        self.viewerPrivacy = nil
+        self.viewerPrivacySession = nil
+        self.viewerRevision += 1
         self.notify()
+    }
+
+    public func setViewerIsContact(_ isContact: Bool) {
+        guard self.activePeerId != nil, self.viewerIsContact != isContact else {
+            return
+        }
+        self.viewerIsContact = isContact
+        self.viewerRevision += 1
+        self.notify()
+    }
+
+    public func claimViewerPrivacyRequest() -> UUID? {
+        guard self.activePeerId != nil, self.viewerPrivacy == nil, self.viewerPrivacySession != self.sessionId else {
+            return nil
+        }
+        self.viewerPrivacySession = self.sessionId
+        return self.sessionId
+    }
+
+    public func setViewerPrivacy(_ privacy: AyuGramViewerPrivacy, session: UUID) {
+        guard session == self.sessionId, self.activePeerId != nil, self.viewerPrivacy != privacy else {
+            return
+        }
+        self.viewerPrivacy = privacy
+        self.viewerRevision += 1
+        self.notify()
+    }
+
+    public func viewerSees(_ visibility: AyuGramViewerVisibility?) -> Bool {
+        switch visibility {
+        case nil, .some(.everyone):
+            return true
+        case .some(.contacts):
+            return self.viewerIsContact
+        case .some(.nobody):
+            return false
+        }
     }
 
     public func setBlurFromAvatar(_ enabled: Bool) {
@@ -181,6 +244,10 @@ public final class AyuGramProfileDesigner {
         self.original = [:]
         self.selected = nil
         self.removedStickers = []
+        self.viewerIsContact = false
+        self.viewerPrivacy = nil
+        self.viewerPrivacySession = nil
+        self.viewerRevision += 1
         self.notify()
     }
 
