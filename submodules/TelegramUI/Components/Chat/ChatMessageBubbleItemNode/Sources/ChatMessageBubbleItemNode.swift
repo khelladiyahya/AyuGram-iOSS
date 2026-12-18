@@ -941,6 +941,7 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
     private var shareButtonNode: ChatMessageShareButton?
     
     private var quickTranslateButtonNode: ChatMessageShareButton?
+    private var ayuLocalEditBar: AyuLocalEditBarView?
     public var needsQuickTranslateButton: Bool = false /* SGSimpleSettings.defaultValues[SGSimpleSettings.Keys.quickTranslateButton.rawValue] as! Bool*/
     
     private let messageAccessibilityArea: AccessibilityAreaNode
@@ -1551,6 +1552,9 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
                 }
                 // MARK: Swiftgram
                 if let quickTranslateButtonNode = strongSelf.quickTranslateButtonNode, quickTranslateButtonNode.frame.contains(point) {
+                    return .fail
+                }
+                if let ayuLocalEditBar = strongSelf.ayuLocalEditBar, !ayuLocalEditBar.isHidden, ayuLocalEditBar.frame.contains(point) {
                     return .fail
                 }
                 
@@ -4376,6 +4380,10 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
             layoutInsets.bottom += rhythm.bottom
         }
         
+        if !item.presentationData.isPreview, ayuLocalEditedMessage(item) != nil {
+            layoutSize.height += AyuLocalEditBarView.spacing + AyuLocalEditBarView.height
+        }
+        
         layoutSize.height += layoutInsets.top + layoutInsets.bottom
         
         let layout = ListViewItemNodeLayout(contentSize: layoutSize, insets: UIEdgeInsets())
@@ -6485,6 +6493,50 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
             }
         }
         
+        if !item.presentationData.isPreview, ayuLocalEditedMessage(item) != nil {
+            let bar: AyuLocalEditBarView
+            var isNewBar = false
+            if let current = strongSelf.ayuLocalEditBar {
+                bar = current
+            } else {
+                bar = AyuLocalEditBarView()
+                strongSelf.ayuLocalEditBar = bar
+                strongSelf.view.addSubview(bar)
+                isNewBar = true
+            }
+            bar.isHidden = false
+            bar.pressed = { [weak strongSelf] in
+                guard let strongSelf, let item = strongSelf.item, let message = ayuLocalEditedMessage(item) else {
+                    return
+                }
+                ayuSendLocalEditToServer(context: item.context, message: message)
+                if let bar = strongSelf.ayuLocalEditBar {
+                    UIView.animate(withDuration: 0.2, animations: {
+                        bar.alpha = 0.0
+                    })
+                }
+                item.controllerInteraction.requestMessageUpdate(item.message.id, false, nil)
+            }
+            let availableWidth = params.width - params.leftInset - params.rightInset - 16.0
+            let barSize = bar.update(text: i18n("Ayu.LocalEdit.Bar", item.presentationData.strings.baseLanguageCode), maxWidth: max(120.0, availableWidth))
+            var barOriginX = incoming ? backgroundFrame.minX : (backgroundFrame.maxX - barSize.width)
+            barOriginX = max(params.leftInset + 8.0, min(barOriginX, params.width - params.rightInset - 8.0 - barSize.width))
+            let barFrame = CGRect(origin: CGPoint(x: barOriginX, y: layout.contentSize.height - layoutInsets.bottom - barSize.height), size: barSize)
+            if isNewBar {
+                bar.frame = barFrame
+                bar.alpha = 1.0
+                if animation.isAnimated {
+                    bar.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.2)
+                }
+            } else {
+                bar.alpha = 1.0
+                animation.animator.updateFrame(layer: bar.layer, frame: barFrame, completion: nil)
+            }
+        } else if let bar = strongSelf.ayuLocalEditBar {
+            strongSelf.ayuLocalEditBar = nil
+            bar.removeFromSuperview()
+        }
+        
         var isCurrentlyPlayingMedia = false
         if item.associatedData.currentlyPlayingMessageId == item.message.index, let file = item.message.media.first(where: { $0 is TelegramMediaFile }) as? TelegramMediaFile, file.isInstantVideo {
             isCurrentlyPlayingMedia = true
@@ -7834,6 +7886,9 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
         // MARK: Swiftgram
         if let quickTranslateButtonNode = self.quickTranslateButtonNode, quickTranslateButtonNode.frame.contains(point) {
             return quickTranslateButtonNode.view.hitTest(self.view.convert(point, to: quickTranslateButtonNode.view), with: event)
+        }
+        if let ayuLocalEditBar = self.ayuLocalEditBar, !ayuLocalEditBar.isHidden, ayuLocalEditBar.alpha > 0.01, ayuLocalEditBar.frame.contains(point), self.selectionNode == nil {
+            return ayuLocalEditBar
         }
         
         if let selectionNode = self.selectionNode {

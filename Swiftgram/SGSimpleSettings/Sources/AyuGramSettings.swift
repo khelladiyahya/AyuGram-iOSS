@@ -436,6 +436,7 @@ public struct AyuGramExtraSettings: Codable, Equatable {
     public var confirmStickers = false
     public var confirmGifs = false
     public var linkedPostMedia = false
+    public var localEdit = false
     public var confirmReadReceipt = true
     /// Daily anonymous ping with the build, install source and signing certificate.
     public var anonymousStats = true
@@ -493,6 +494,7 @@ public struct AyuGramExtraSettings: Codable, Equatable {
         self.confirmStickers = try container.decodeIfPresent(Bool.self, forKey: .confirmStickers) ?? defaults.confirmStickers
         self.confirmGifs = try container.decodeIfPresent(Bool.self, forKey: .confirmGifs) ?? defaults.confirmGifs
         self.linkedPostMedia = try container.decodeIfPresent(Bool.self, forKey: .linkedPostMedia) ?? defaults.linkedPostMedia
+        self.localEdit = try container.decodeIfPresent(Bool.self, forKey: .localEdit) ?? defaults.localEdit
         self.confirmReadReceipt = try container.decodeIfPresent(Bool.self, forKey: .confirmReadReceipt) ?? defaults.confirmReadReceipt
         self.anonymousStats = try container.decodeIfPresent(Bool.self, forKey: .anonymousStats) ?? defaults.anonymousStats
         self.chatCopilot = try container.decodeIfPresent(Bool.self, forKey: .chatCopilot) ?? defaults.chatCopilot

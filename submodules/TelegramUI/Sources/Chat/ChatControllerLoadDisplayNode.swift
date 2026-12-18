@@ -1708,6 +1708,7 @@ extension ChatControllerImpl {
         }, setupEditMessage: { [weak self] messageId, completion in
             if let strongSelf = self, strongSelf.isNodeLoaded {
                 guard let messageId = messageId else {
+                    AyuGramLocalEdits.shared.cancelSession()
                     strongSelf.updateChatPresentationInterfaceState(animated: true, interactive: true, { state in
                         var state = state
                         state = state.updatedInterfaceState {
@@ -2289,6 +2290,17 @@ extension ChatControllerImpl {
                         strongSelf.recordingModeFeedback?.error()
                         return
                     }
+                }
+                
+                if AyuGramLocalEdits.shared.consumeSession(account: strongSelf.context.account.peerId.toInt64(), peer: editMessage.messageId.peerId.toInt64(), namespace: editMessage.messageId.namespace, id: editMessage.messageId.id) {
+                    ayuGramApplyLocalEdit(context: strongSelf.context, messageId: editMessage.messageId, text: text.string, entities: entitiesAttribute)
+                    strongSelf.updateChatPresentationInterfaceState(animated: true, interactive: true, { state in
+                        var state = state
+                        state = state.updatedInterfaceState({ $0.withUpdatedEditMessage(nil) })
+                        state = state.updatedEditMessageState(nil)
+                        return state
+                    })
+                    return
                 }
                 
                 var updatingMedia = false

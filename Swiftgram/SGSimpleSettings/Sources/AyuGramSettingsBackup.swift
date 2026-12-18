@@ -60,7 +60,7 @@ public enum AyuGramSettingsBackup {
         "swiftgram.ayuGram.extra.v1": [
             "ghostQuickToggle", "disableAds", "assistantBubble", "disableLiquidGlass", "androidInterface", "virtualKeyboard",
             "disableGreetingSticker", "dimDeletedMessages", "repeatMessage", "profileV2", "chatListV2",
-            "legacyPlayer", "lyricsRomanization", "musicLinkCards", "musicIsland", "linkedPostMedia",
+            "legacyPlayer", "lyricsRomanization", "musicLinkCards", "musicIsland", "linkedPostMedia", "localEdit",
             "stripMediaMetadata", "randomFileNames", "cleanTrackingLinks", "blurAppSwitcher", "noVoiceAutoplay",
             "rememberPlaybackSpeed", "playerKeepScreenOn", "disableHaptics", "accentPerAccount", "hidePaidReactionGlow",
             "translateInputButton"

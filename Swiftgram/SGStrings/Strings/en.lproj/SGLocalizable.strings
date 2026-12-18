@@ -1418,6 +1418,10 @@
 "Ayu.MusicLinkCardsInfo" = "Show rich music cards for SoundCloud, Spotify and Apple Music links in chats";
 "Ayu.LinkedPostMedia" = "Post media preview";
 "Ayu.LinkedPostMediaInfo" = "Shows photos and videos from t.me post links right in the message. A channel link shows its latest post. Audio and files are skipped.";
+"Ayu.LocalEdit" = "Local edit";
+"Ayu.LocalEditInfo" = "Adds Local edit to the message menu. It changes the message only on this device, nothing goes to the server. Tap the line under the message to send the edit for real.";
+"Ayu.LocalEdit.Panel" = "Local edit";
+"Ayu.LocalEdit.Bar" = "Edited locally, send to server?";
 "Ayu.Outgoing.Section" = "Outgoing privacy";
 "Ayu.Outgoing.Footer" = "Works on this device only. Other people see the cleaned files and links.";
 "Ayu.StripMetadata" = "Strip photo metadata";

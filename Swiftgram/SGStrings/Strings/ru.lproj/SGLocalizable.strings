@@ -1413,6 +1413,10 @@
 "Ayu.MusicLinkCardsInfo" = "Показывать музыкальные карточки вместо обычного превью для ссылок SoundCloud, Spotify и Apple Music";
 "Ayu.LinkedPostMedia" = "Превью медиа из постов";
 "Ayu.LinkedPostMediaInfo" = "Фото и видео из ссылок на посты t.me прямо в сообщении. У ссылки на канал показывается последний пост. Аудио и файлы не грузятся.";
+"Ayu.LocalEdit" = "Local edit";
+"Ayu.LocalEditInfo" = "Добавляет Local edit в меню сообщения. Сообщение меняется только на этом устройстве, на сервер ничего не уходит. Нажми на строку под сообщением, чтобы отправить правку по-настоящему.";
+"Ayu.LocalEdit.Panel" = "Local edit";
+"Ayu.LocalEdit.Bar" = "Edited locally, send to server?";
 "Ayu.Outgoing.Section" = "Приватность отправки";
 "Ayu.Outgoing.Footer" = "Работает только на этом устройстве. Собеседники получают уже очищенные файлы и ссылки.";
 "Ayu.StripMetadata" = "Удалять метаданные фото";

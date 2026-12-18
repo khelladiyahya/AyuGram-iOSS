@@ -1865,11 +1865,23 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
                     interfaceInteraction.editTodoMessage(messages[0].id, nil, false)
                     f(.dismissWithoutContent)
                 } else {
+                    AyuGramLocalEdits.shared.cancelSession()
                     interfaceInteraction.setupEditMessage(messages[0].id, { transition in
                         f(.custom(transition))
                     })
                 }
             })))
+            if AyuGramLocalEdits.isEnabled, activeTodo == nil, messages[0].id.namespace == Namespaces.Message.Cloud {
+                actions.append(.action(ContextMenuActionItem(text: i18n("Ayu.LocalEdit", chatPresentationInterfaceState.strings.baseLanguageCode), icon: { theme in
+                    return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Edit"), color: theme.actionSheet.primaryTextColor)
+                }, action: { c, f in
+                    let messageId = messages[0].id
+                    AyuGramLocalEdits.shared.beginSession(account: context.account.peerId.toInt64(), peer: messageId.peerId.toInt64(), namespace: messageId.namespace, id: messageId.id)
+                    interfaceInteraction.setupEditMessage(messageId, { transition in
+                        f(.custom(transition))
+                    })
+                })))
+            }
         }
         
         if let message = messages.first, message.id.namespace == Namespaces.Message.Cloud, let channel = message.peers[message.id.peerId] as? TelegramChannel, channel.isMonoForum {

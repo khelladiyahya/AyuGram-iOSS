@@ -74,7 +74,7 @@ private enum AyuScreenToggle: Equatable {
     case offlineAfterSending, readOnSend, quickToggle
     case ignoreProtection, screenshots, ignoreIOSRestrictions, sensitiveContent, nsfwFilter, loudWarning
     case history, premium
-    case scheduleInGhost, disableAds, disableLinkWarning, disableGreeting, dimDeleted, repeatMessage, confirmStickers, confirmGifs, confirmRead, linkedPostMedia
+    case scheduleInGhost, disableAds, disableLinkWarning, disableGreeting, dimDeleted, repeatMessage, confirmStickers, confirmGifs, confirmRead, linkedPostMedia, localEdit
     case stripMediaMetadata, randomFileNames, cleanTrackingLinks, blurAppSwitcher, noVoiceAutoplay, rememberPlaybackSpeed, playerKeepScreenOn, disableHaptics, accentPerAccount, hidePaidReactionGlow, translateInputButton
     case anonymousStats, assistantBubble, disableLiquidGlass, androidInterface, virtualKeyboard, chatCopilot, styleLearning, aiChatCommand, aiSignature
     case checkLinks, scriptGuard, sessionGuard, cap60, aiServerHelp, legacyLayout, profileV2, chatListV2, legacyPlayer, lyricsRomanization, appleMusic, musicLinkCards, musicIsland, thermalAdaptive, backgroundPause, heatGuard, powerAll, lowPowerAsHeat
@@ -346,6 +346,7 @@ private func ayuScreenAllEntries(data: PresentationData, privacy: AyuGramPrivacy
     entries.append(.toggle(id: 437, section: .chats, key: .confirmStickers, symbol: "face.smiling.inverse", tint: .pink, title: s("Ayu.ConfirmStickers"), subtitle: nil, value: extra.confirmStickers, enabled: true))
     entries.append(.toggle(id: 438, section: .chats, key: .confirmGifs, symbol: "play.rectangle.fill", tint: .purple, title: s("Ayu.ConfirmGifs"), subtitle: nil, value: extra.confirmGifs, enabled: true))
     entries.append(.toggle(id: 4384, section: .chats, key: .linkedPostMedia, symbol: "photo.on.rectangle", tint: .blue, title: s("Ayu.LinkedPostMedia"), subtitle: s("Ayu.LinkedPostMediaInfo"), value: extra.linkedPostMedia, enabled: true))
+    entries.append(.toggle(id: 4388, section: .chats, key: .localEdit, symbol: "pencil.and.outline", tint: .teal, title: s("Ayu.LocalEdit"), subtitle: s("Ayu.LocalEditInfo"), value: extra.localEdit, enabled: true))
     entries.append(.link(id: 4387, section: .chats, link: .voiceEffects, symbol: "waveform", tint: .orange, title: s("Ayu.VoiceFx.Title"), label: ""))
     entries.append(.link(id: 4385, section: .chats, link: .floatingWindow, symbol: "pip.fill", tint: .blue, title: s("Ayu.Floating.Title"), label: s(AyuGramFloatingCorner.current.titleKey)))
     let notifyRules = AyuGramNotificationRules.current
@@ -527,6 +528,7 @@ private func ayuScreenApplyToggle(context: AccountContext, key: AyuScreenToggle,
     case .confirmStickers: settings.updateExtra { $0.confirmStickers = value }
     case .confirmGifs: settings.updateExtra { $0.confirmGifs = value }
     case .linkedPostMedia: settings.updateExtra { $0.linkedPostMedia = value }
+    case .localEdit: settings.updateExtra { $0.localEdit = value }
     case .stripMediaMetadata: settings.updateExtra { $0.stripMediaMetadata = value }
     case .randomFileNames: settings.updateExtra { $0.randomFileNames = value }
     case .cleanTrackingLinks: settings.updateExtra { $0.cleanTrackingLinks = value }
@@ -1228,6 +1230,7 @@ private let ayuDeepToggles: [(String, AyuScreenToggle, String, Bool)] = [
     ("confirmstickers", .confirmStickers, "Ayu.ConfirmStickers", false),
     ("confirmgifs", .confirmGifs, "Ayu.ConfirmGifs", false),
     ("linkedpostmedia", .linkedPostMedia, "Ayu.LinkedPostMedia", false),
+    ("localedit", .localEdit, "Ayu.LocalEdit", false),
     ("stripmetadata", .stripMediaMetadata, "Ayu.StripMetadata", false),
     ("randomfilenames", .randomFileNames, "Ayu.RandomFileNames", false),
     ("cleanlinks", .cleanTrackingLinks, "Ayu.CleanLinks", false),
@@ -1516,6 +1519,7 @@ private let ayuSearchToggleKeywords: [String: [String]] = [
     "hidePaidReactionGlow": ["платные реакции", "звёзды", "свечение", "мерцание", "paid reactions", "stars", "glow"],
     "translateInputButton": ["перевод", "переводчик", "перевести перед отправкой", "язык", "translate", "translation"],
     "linkedPostMedia": ["превью", "превью медиа", "медиа постов", "превью поста", "видео в ссылке", "фото в ссылке", "preview", "post media", "media preview", "link media"],
+    "localEdit": ["локальное редактирование", "изменить локально", "редактировать локально", "фейк", "local edit", "edit locally", "fake edit"],
     "assistantBubble": ["ии пузырь", "кнопка ии", "ai bubble", "assistant"],
     "chatCopilot": ["копилот", "подсказки ответов", "copilot", "suggestions"],
     "styleLearning": ["стиль письма", "обучение стилю", "writing style", "style learning"],

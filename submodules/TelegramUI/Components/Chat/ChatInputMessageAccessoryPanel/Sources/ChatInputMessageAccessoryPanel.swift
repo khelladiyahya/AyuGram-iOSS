@@ -16,6 +16,8 @@ import TextFormat
 import CompositeTextNode
 import ChatInterfaceState
 import TelegramNotices
+import SGSimpleSettings
+import SGStrings
 
 private func generateCloseIcon() -> UIImage {
     return generateImage(CGSize(width: 12.0, height: 12.0), contextGenerator: { size, context in
@@ -666,7 +668,9 @@ public final class ChatInputMessageAccessoryPanel: Component {
                 canEditMedia = !"".isEmpty
                 
                 let titleStringValue: String
-                if let message = self.messages.first, message.id.namespace == Namespaces.Message.QuickReplyCloud {
+                if let message = self.messages.first, AyuGramLocalEdits.shared.hasSession(account: component.context.account.peerId.toInt64(), peer: message.id.peerId.toInt64(), namespace: message.id.namespace, id: message.id.id) {
+                    titleStringValue = i18n("Ayu.LocalEdit.Panel", environment.strings.baseLanguageCode)
+                } else if let message = self.messages.first, message.id.namespace == Namespaces.Message.QuickReplyCloud {
                     titleStringValue = environment.strings.Conversation_EditingQuickReplyPanelTitle
                 } else if canEditMedia {
                     titleStringValue = isPhoto ? environment.strings.Conversation_EditingPhotoPanelTitle : environment.strings.Conversation_EditingCaptionPanelTitle

@@ -476,6 +476,10 @@
 "Ayu.ConfirmGifs" = "Підтверджувати надсилання GIF";
 "Ayu.LinkedPostMedia" = "Превʼю медіа з постів";
 "Ayu.LinkedPostMediaInfo" = "Фото й відео з посилань на пости t.me просто в повідомленні. Посилання на канал показує останній пост. Аудіо та файли не вантажаться.";
+"Ayu.LocalEdit" = "Local edit";
+"Ayu.LocalEditInfo" = "Додає Local edit у меню повідомлення. Повідомлення змінюється лише на цьому пристрої, на сервер нічого не йде. Натисни на рядок під повідомленням, щоб надіслати правку по-справжньому.";
+"Ayu.LocalEdit.Panel" = "Local edit";
+"Ayu.LocalEdit.Bar" = "Edited locally, send to server?";
 "Ayu.Outgoing.Section" = "Приватність надсилання";
 "Ayu.Outgoing.Footer" = "Працює лише на цьому пристрої. Співрозмовники отримують уже очищені файли й посилання.";
 "Ayu.StripMetadata" = "Видаляти метадані фото";
