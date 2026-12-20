@@ -117,7 +117,7 @@ public final class Logger {
         if let sharedLogger = sharedLogger {
             return sharedLogger
         } else {
-            assertionFailure()
+            
             let tempLogger = Logger(rootPath: "", basePath: "")
             tempLogger.logToFile = false
             tempLogger.logToConsole = false
