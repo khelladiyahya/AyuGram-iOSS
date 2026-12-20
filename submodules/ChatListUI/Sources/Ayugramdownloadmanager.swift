@@ -193,6 +193,7 @@ final class AyuGramDownloadManager {
     private var lastSampleTime: CFTimeInterval = 0.0
     private var lastSampleBytes: Double = 0.0
     private var smoothedBytesPerSec: Double = 0.0
+    private var lastPillUpdateTime: CFTimeInterval = 0.0
 
     private let byteFormatter: ByteCountFormatter = {
         let formatter = ByteCountFormatter()
@@ -232,6 +233,14 @@ final class AyuGramDownloadManager {
         if let observer = self.activeObserver {
             NotificationCenter.default.removeObserver(observer)
         }
+        self.recentDownloadsDisposable?.dispose()
+        self.activeProgressDisposable?.dispose()
+        self.periodicTimer?.invalidate()
+        self.hidePillTimer?.invalidate()
+        for (_, d) in self.exportDisposables {
+            d.dispose()
+        }
+        self.exportDisposables.removeAll()
     }
 
     func attach(context: AccountContext, openDownloads: @escaping () -> Void) {
@@ -247,7 +256,7 @@ final class AyuGramDownloadManager {
 
         self.recentDownloadsDisposable?.dispose()
         self.recentDownloadsDisposable = (recentDownloadItems(postbox: context.account.postbox)
-        |> deliverOnMainQueue).startStrict(next: { [weak self] items in
+        |> deliverOnMainQueue).start(next: { [weak self] items in
             guard let self = self else {
                 return
             }
@@ -328,11 +337,11 @@ final class AyuGramDownloadManager {
                 waitUntilFetchStatus: false
             )
             |> take(1)
-            |> deliverOnMainQueue).startStrict(next: { [weak self] data in
+            |> deliverOnMainQueue).start(next: { [weak self] data in
                 guard let self = self else {
                     return
                 }
-                self.exportDisposables.removeValue(forKey: resourceKey)
+                self.exportDisposables.removeValue(forKey: resourceKey)?.dispose()
                 guard data.isComplete else {
                     self.inFlightIds.remove(resourceKey)
                     return
@@ -491,7 +500,7 @@ final class AyuGramDownloadManager {
                             item = ItemState(entry: entry)
                             self.items[entry.id] = item
                             item.statusDisposable = (engine.resources.status(resource: EngineMediaResource(entry.resourceReference.resource))
-                            |> deliverOn(self.queue)).startStrict(next: { [weak self, weak item] status in
+                            |> deliverOn(self.queue)).start(next: { [weak self, weak item] status in
                                 guard let self = self, let item = item else {
                                     return
                                 }
@@ -551,18 +560,21 @@ final class AyuGramDownloadManager {
         }
 
         self.activeProgressDisposable = (progressSignal
-        |> deliverOnMainQueue).startStrict(next: { [weak self] info in
+        |> deliverOnMainQueue).start(next: { [weak self] info in
             self?.handleProgressUpdate(count: info.count, downloaded: info.downloaded, total: info.total)
         })
     }
 
     private func handleProgressUpdate(count: Int, downloaded: Double, total: Double) {
         if count > 0 {
+            let now = CACurrentMediaTime()
+            if self.wasDownloading && (now - self.lastPillUpdateTime) < 0.25 && downloaded < total {
+                return
+            }
+            self.lastPillUpdateTime = now
             self.wasDownloading = true
             self.hidePillTimer?.invalidate()
             self.hidePillTimer = nil
-
-            let now = CACurrentMediaTime()
             if self.lastSampleTime > 0.0 {
                 let dt = now - self.lastSampleTime
                 let db = downloaded - self.lastSampleBytes
