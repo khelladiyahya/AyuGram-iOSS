@@ -101,3 +101,4 @@ submodules/TemporaryCachedPeerDataManager/Sources/PeerChannelMemberCategoriesCon
 submodules/WatchBridge/Sources/WatchBridge.swift
 submodules/WatchBridge/Sources/WatchCommunicationManager.swift
 submodules/WatchBridge/Sources/WatchRequestHandlers.swift
+submodules/ChatListUI/Sources/Ayugramdownloadmanager.swift
